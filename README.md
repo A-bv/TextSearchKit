@@ -26,7 +26,7 @@ https://github.com/A-bv/TextSearchKit
 
 ## Usage
 
-Attach the bar to your text view and place it, with its results label, in your layout.
+Attach the bar to your text view and place it, with its results label, in your layout. The bar, text view, and results label are ordinary views, so arrange them however your screen needs (the demo above puts the bar below the text).
 
 ```swift
 import UIKit
@@ -55,7 +55,7 @@ final class ViewController: UIViewController {
 }
 ```
 
-Tap the magnifying-glass button to expand the search bar, search for any word, navigate matches with the arrows, then collapse it back to the button. You can also drive it in code: `search("term")` runs a query, and `beginSearch()` / `endSearch()` open and close the bar.
+Tap the magnifying-glass button to expand the search bar, search for any word, navigate matches with the arrows, then collapse it back to the button. You can also drive it in code: `search("term")` runs a query, `beginSearch()` / `endSearch()` open and close the bar, `nextMatch()` / `previousMatch()` step through matches and wrap around, and `onActiveChange` fires when search opens or closes.
 
 ### Keyboard shortcuts
 
@@ -77,9 +77,12 @@ The engine is a `UITextView` extension you can use on its own:
 
 ```swift
 textView.highlight(query: "swift")     // highlight every match, returns the ranges
+textView.highlight(query: "")          // clear the highlight
 textView.matchPositions(for: "swift")
 textView.scrollToFirstMatch(of: "swift")
 ```
+
+Clear the highlight before you change the text: the engine does not track edits made while matches are showing. `TextSearchBar` does this for you.
 
 ## Customization
 
