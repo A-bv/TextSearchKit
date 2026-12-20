@@ -230,10 +230,15 @@ public final class TextSearchBar: UIStackView {
 
     // MARK: - Navigation
 
-    /// Key commands to include in your view controller's `keyCommands`.
-    /// Cmd+F opens search, Cmd+G steps forward, Cmd+Shift+G steps backward.
+    /// Key commands for Cmd+F / Cmd+G / Cmd+Shift+G. They fire through the responder
+    /// chain, so the view controller must return them from `keyCommands` *and*
+    /// implement `beginSearch`, `nextMatch` and `previousMatch` to forward to the bar,
+    /// which is not itself in the chain while the text view is focused.
     /// ```swift
     /// override var keyCommands: [UIKeyCommand]? { searchBar.searchKeyCommands }
+    /// @objc func beginSearch() { searchBar.beginSearch() }
+    /// @objc func nextMatch() { searchBar.nextMatch() }
+    /// @objc func previousMatch() { searchBar.previousMatch() }
     /// ```
     public var searchKeyCommands: [UIKeyCommand] {
         let find = UIKeyCommand(input: "f", modifierFlags: .command, action: #selector(beginSearch))

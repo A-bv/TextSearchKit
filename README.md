@@ -59,8 +59,14 @@ Tap the magnifying-glass button to expand the search bar, search for any word, n
 
 ### Keyboard shortcuts
 
+`searchKeyCommands` provides `Cmd+F` / `Cmd+G` / `Cmd+Shift+G`. They act through the responder chain, so the view controller that shows the text view returns them and forwards each action to the bar:
+
 ```swift
 override var keyCommands: [UIKeyCommand]? { searchBar.searchKeyCommands }
+
+@objc func beginSearch() { searchBar.beginSearch() }
+@objc func nextMatch() { searchBar.nextMatch() }
+@objc func previousMatch() { searchBar.previousMatch() }
 ```
 
 `Cmd+F` opens search, `Cmd+G` and `Cmd+Shift+G` step forward and back.

@@ -345,6 +345,17 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertTrue(bar.resultsLabel.isHidden) // re-synced to the new text, no match
     }
 
+    func testSearchBar_searchKeyCommands_areFindAndStep() {
+        let commands = TextSearchBar().searchKeyCommands
+        XCTAssertEqual(commands.count, 3)
+        XCTAssertEqual(commands[0].input, "f")
+        XCTAssertEqual(commands[0].modifierFlags, .command)
+        XCTAssertEqual(commands[1].input, "g")
+        XCTAssertEqual(commands[1].modifierFlags, .command)
+        XCTAssertEqual(commands[2].input, "g")
+        XCTAssertEqual(commands[2].modifierFlags, [.command, .shift])
+    }
+
     func testSearchBar_resolvesLocalizedStringsFromBundle() {
         // If the resource bundle is misconfigured, NSLocalizedString returns the
         // raw key ("search.open") instead of the resolved text.
