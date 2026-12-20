@@ -94,8 +94,9 @@ extension UITextView {
     func updateActiveMatch(to activeRange: NSRange, among ranges: [NSRange], color: UIColor) {
         guard !ranges.isEmpty else { return }
         let storage = textStorage
+        let length = storage.length
         storage.beginEditing()
-        for range in ranges {
+        for range in ranges where NSMaxRange(range) <= length {
             let isActive = NSEqualRanges(range, activeRange)
             storage.addAttribute(
                 .backgroundColor,

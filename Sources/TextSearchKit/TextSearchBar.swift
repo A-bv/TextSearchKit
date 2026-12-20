@@ -133,6 +133,9 @@ public final class TextSearchBar: UIStackView {
     private var wasEditable = true
     private var currentMatches: [MatchResult] = []
     private var currentMatchIndex: Int = 0
+    /// The text length when the matches were last computed, so navigation can tell
+    /// the text changed out of band and re-run instead of using stale ranges.
+    private var matchesTextLength = 0
 
     /// Fired when search mode starts (`true`) or ends (`false`).
     public var onActiveChange: ((Bool) -> Void)?
@@ -262,6 +265,7 @@ public final class TextSearchBar: UIStackView {
         // One regex pass: highlight returns the ranges it applied, reused as the match set.
         let ranges = textView.highlight(query: query, color: configuration.accentColor)
         currentMatches = ranges.map(MatchResult.init)
+        matchesTextLength = textView.textStorage.length
         if let first = ranges.first {
             textView.updateActiveMatch(to: first, among: ranges, color: configuration.accentColor)
             textView.scrollRangeToVisible(first)
@@ -271,6 +275,12 @@ public final class TextSearchBar: UIStackView {
 
     private func applyCurrentMatch() {
         guard let textView, !currentMatches.isEmpty else { return }
+        // If the text changed out from under us the cached ranges are stale and
+        // could be out of bounds; re-run against the current text instead.
+        guard textView.textStorage.length == matchesTextLength else {
+            runSearch(query: searchField.text ?? "")
+            return
+        }
         let ranges = currentMatches.map(\.range)
         let active = currentMatches[currentMatchIndex].range
         textView.updateActiveMatch(to: active, among: ranges, color: configuration.accentColor)

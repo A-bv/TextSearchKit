@@ -331,6 +331,20 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertEqual(highlightCount(), 0)
     }
 
+    func testSearchBar_textChangedDuringSearch_doesNotCrash() {
+        let bar = TextSearchBar()
+        let tv = UITextView()
+        tv.text = "cat cat cat"
+        bar.attach(to: tv)
+        bar.search("cat")
+
+        tv.text = "x" // text changes out from under the cached matches
+
+        XCTAssertNoThrow(bar.nextMatch())
+        XCTAssertNoThrow(bar.previousMatch())
+        XCTAssertTrue(bar.resultsLabel.isHidden) // re-synced to the new text, no match
+    }
+
     func testSearchBar_resolvesLocalizedStringsFromBundle() {
         // If the resource bundle is misconfigured, NSLocalizedString returns the
         // raw key ("search.open") instead of the resolved text.
