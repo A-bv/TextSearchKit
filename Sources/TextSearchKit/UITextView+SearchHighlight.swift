@@ -9,9 +9,17 @@ public struct MatchResult: Equatable {
 }
 
 private extension NSAttributedString.Key {
-    /// Marks a range we highlighted. Its value is the original styled substring,
-    /// so the exact prior formatting can be restored when the highlight clears.
+    /// Marks a range we highlighted. Its value is a `SearchHighlightBackup` of the
+    /// original styling, so it can be restored exactly when the highlight clears.
     static let searchHighlight = NSAttributedString.Key("TextSearchKit.searchHighlight")
+}
+
+/// Boxes a range's original attributes. A reference type so two adjacent matches
+/// never compare equal: equal attribute values would coalesce into one run and
+/// lose the boundary between the matches.
+private final class SearchHighlightBackup: NSObject {
+    let attributes: NSAttributedString
+    init(_ attributes: NSAttributedString) { self.attributes = attributes }
 }
 
 private enum Constants {
@@ -46,8 +54,9 @@ public extension UITextView {
         let textColor = color.readableForegroundColor
         storage.beginEditing()
         for range in ranges {
-            // Back up the original styling before overwriting it.
-            let backup = storage.attributedSubstring(from: range)
+            // Back up the original styling before overwriting it, boxed so adjacent
+            // matches keep separate attribute runs.
+            let backup = SearchHighlightBackup(storage.attributedSubstring(from: range))
             storage.addAttribute(.searchHighlight, value: backup, range: range)
 
             let isActive = activeRange.map { NSEqualRanges($0, range) } ?? false
@@ -100,18 +109,25 @@ extension UITextView {
     /// Restores every range we previously highlighted back to its original styling.
     private func clearSearchHighlights(in storage: NSTextStorage) {
         let full = NSRange(location: 0, length: storage.length)
-        var restorations: [(range: NSRange, original: NSAttributedString)] = []
+        var restorations: [(range: NSRange, backup: NSAttributedString)] = []
         storage.enumerateAttribute(.searchHighlight, in: full, options: []) { value, range, _ in
-            if let original = value as? NSAttributedString {
-                restorations.append((range, original))
+            if let box = value as? SearchHighlightBackup {
+                restorations.append((range, box.attributes))
             }
         }
         guard !restorations.isEmpty else { return }
 
         storage.beginEditing()
-        // Replacements are equal length, so earlier edits don't shift later ranges.
-        for restoration in restorations {
-            storage.replaceCharacters(in: restoration.range, with: restoration.original)
+        // Restore the saved attributes in place. The characters are never touched,
+        // so two matches that touch can't shift or lose any text.
+        for (range, backup) in restorations where NSMaxRange(range) <= storage.length {
+            backup.enumerateAttributes(
+                in: NSRange(location: 0, length: backup.length),
+                options: []
+            ) { attributes, subRange, _ in
+                let target = NSRange(location: range.location + subRange.location, length: subRange.length)
+                storage.setAttributes(attributes, range: target)
+            }
         }
         storage.endEditing()
     }

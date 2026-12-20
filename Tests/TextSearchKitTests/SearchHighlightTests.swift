@@ -171,6 +171,22 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertEqual(highlighted.count, 3)
     }
 
+    func testHighlight_adjacentMatches_clearKeepsText() {
+        let tv = UITextView()
+        tv.text = "aaaa haha"
+
+        tv.highlight(query: "aa") // two touching matches in "aaaa"
+        tv.highlight(query: "")   // clear
+
+        XCTAssertEqual(tv.text, "aaaa haha") // touching matches must not delete text
+        var highlighted = 0
+        tv.attributedText.enumerateAttribute(
+            .backgroundColor,
+            in: NSRange(location: 0, length: tv.attributedText.length)
+        ) { value, _, _ in if value != nil { highlighted += 1 } }
+        XCTAssertEqual(highlighted, 0)
+    }
+
     func testHighlight_preservesOriginalAttributesAfterClear() {
         let textView = UITextView()
         let font = UIFont.boldSystemFont(ofSize: 22)
