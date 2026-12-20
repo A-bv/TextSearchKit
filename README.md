@@ -1,6 +1,6 @@
 # TextSearchKit
 
-A drop-in find-and-highlight bar for `UITextView`. Attach `TextSearchBar` to any text view: it highlights matches as you type, counts them, and steps through them, without touching your existing text formatting. No dependencies.
+A drop-in find-and-highlight bar for `UITextView`. Attach `TextSearchBar` to any text view: it highlights matches as you type, counts them, steps through them, and restores your text's formatting when the search clears. No dependencies.
 
 [![CI](https://github.com/A-bv/TextSearchKit/actions/workflows/ci.yml/badge.svg)](https://github.com/A-bv/TextSearchKit/actions/workflows/ci.yml)
 ![Swift 5.9](https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white)
@@ -96,7 +96,7 @@ The accent color tints the buttons and the highlight.
 ## Behavior
 
 - Matching is literal and case-insensitive; a whitespace-only query highlights nothing.
-- Your formatting is kept: fonts, colors, and links survive a highlight and are restored when the search clears.
+- Fonts, links, and other attributes are preserved; a match's text and background colors are replaced while it is highlighted, then restored exactly when the search clears.
 - Editing pauses during a search and is restored on close, so a read-only text view stays read-only.
 
 ## Accessibility
@@ -107,7 +107,7 @@ The accent color tints the buttons and the highlight.
 
 ## Localization
 
-Built-in strings ship in English; add an `<lang>.lproj/Localizable.strings` to your app for more languages.
+The placeholder is configurable through `Configuration`. The other UI strings (button labels, the counter, key-command titles) ship in English from the package's own bundle.
 
 ## License
 
