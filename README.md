@@ -69,7 +69,7 @@ override var keyCommands: [UIKeyCommand]? { searchBar.searchKeyCommands }
 @objc func previousMatch() { searchBar.previousMatch() }
 ```
 
-`Cmd+F` opens search, `Cmd+G` and `Cmd+Shift+G` step forward and back.
+`Cmd+F` opens search, `Cmd+G` and `Cmd+Shift+G` step forward and back. A test covers the command set; the responder-chain delivery is not tested.
 
 ### Highlight without the bar
 
@@ -114,9 +114,9 @@ The placeholder is configurable through `Configuration`. The other UI strings (b
 
 ## How it works
 
-TextSearchKit has two parts, and no dependencies, networking, or stored state.
+TextSearchKit has two parts, and no dependencies, no networking, and nothing saved to disk.
 
-- **The engine** is a `UITextView` extension. It finds case-insensitive matches with one regular expression, paints a highlight by adding color attributes to the matched ranges, and restores the saved attributes in place when the highlight clears. The matching is a pure, non-isolated function; the rest runs on the main actor.
+- **The engine** is a `UITextView` extension. It finds case-insensitive matches with one regular expression, paints a highlight by adding color attributes to the matched ranges, and restores the saved attributes in place when the highlight clears, where the text was not edited. The matching is a pure, non-isolated function; the rest runs on the main actor.
 - **The bar** (`TextSearchBar`) is a `UIStackView` that drives the engine. It keeps a weak reference to the text view, calls the engine to highlight and to move the active match, holds the match list and the current index, and reports the count through `resultsLabel` and the read-only state.
 
 The engine knows nothing about the bar, so the highlight functions can be used on their own. The text must not change while a search is open: the bar blocks the user's typing, but a change made in code is not tracked, so call `endSearch()` first.
