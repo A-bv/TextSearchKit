@@ -276,8 +276,8 @@ final class SearchHighlightTests: XCTestCase {
     }
 
     func testSearchBar_expanded_searchFieldTakesTheFreedWidth() {
-        // When expanded, the spacer must collapse so the search field — not the
-        // spacer — soaks up the width. Otherwise the field lays out at zero width
+        // When expanded, the spacer must collapse so the search field, not the
+        // spacer, soaks up the width. Otherwise the field lays out at zero width
         // and the typed query is invisible.
         let container = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 56))
         let bar = TextSearchBar()

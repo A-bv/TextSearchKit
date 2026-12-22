@@ -41,13 +41,16 @@ public extension UITextView {
     /// Highlights every case-insensitive occurrence of `query`, drawing `activeRange`
     /// at full strength and the rest dimmed.
     ///
-    /// The text view's existing attributes — fonts, colors, links, attachments —
-    /// are preserved: only matched ranges are touched, and clearing the highlight
-    /// (an empty `query`) restores their original styling exactly.
+    /// The text view's existing attributes (fonts, colors, links, attachments) are
+    /// preserved: only matched ranges are touched, and clearing the highlight (an
+    /// empty `query`) restores their original styling, as long as the text was not
+    /// edited while highlighted.
     ///
-    /// Highlights are applied directly to the text view's `textStorage`. Clear
-    /// them with an empty `query` before mutating the text; editing while
-    /// highlighted can leave stale ranges. `TextSearchBar` does this for you.
+    /// Highlights are applied directly to the text view's `textStorage`. Clear them
+    /// with an empty `query` before changing the text; the engine does not track
+    /// edits made while matches are showing, and characters inserted inside a match
+    /// lose their styling when the highlight clears. `TextSearchBar` blocks the
+    /// user's typing during a search, but a change made in code is not blocked.
     ///
     /// - Returns: the range of every match, in document order.
     @discardableResult
@@ -172,7 +175,7 @@ extension UITextView {
 }
 
 private extension UIColor {
-    /// Black or white — whichever has the higher WCAG contrast ratio on the receiver.
+    /// Black or white, whichever has the higher WCAG contrast ratio on the receiver.
     var readableForegroundColor: UIColor {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard getRed(&r, green: &g, blue: &b, alpha: &a) else { return .white }

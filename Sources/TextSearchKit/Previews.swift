@@ -37,7 +37,7 @@ private final class PreviewViewController: UIViewController {
         searchBar.attach(to: textView)
 
         // The bar pins itself to the trailing edge, so it can just be stacked
-        // with the text view and the results label — no spacer needed.
+        // with the text view and the results label, no spacer needed.
         let stack = UIStackView(arrangedSubviews: [searchBar, textView, searchBar.resultsLabel])
         stack.axis = .vertical
         stack.spacing = Constants.stackSpacing

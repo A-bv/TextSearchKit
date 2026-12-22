@@ -119,7 +119,7 @@ public final class TextSearchBar: UIStackView {
         return view
     }()
 
-    /// "X of Y" counter. A plain `UILabel` — place it anywhere in your layout.
+    /// "X of Y" counter. A plain `UILabel`; place it anywhere in your layout.
     public let resultsLabel: UILabel = {
         let label = UILabel()
         label.font = .preferredFont(forTextStyle: .footnote)
@@ -202,7 +202,7 @@ public final class TextSearchBar: UIStackView {
         self.textView = textView
     }
 
-    /// Expand the bar programmatically — e.g. from a nav-bar button or key command.
+    /// Expand the bar programmatically, e.g. from a nav-bar button or key command.
     /// Call `endSearch()` before replacing the text view's text while a search is
     /// open, or leftover highlight styling can remain on the new text.
     @objc public func beginSearch() {
@@ -217,7 +217,7 @@ public final class TextSearchBar: UIStackView {
         let revealed: [UIView] = [searchField, prevButton, nextButton]
         revealed.forEach { $0.alpha = 0 }
         let animator = UIViewPropertyAnimator(duration: Constants.expandDuration, dampingRatio: Constants.expandDamping) {
-            // Collapse the spacer so the search field — not the spacer — soaks up
+            // Collapse the spacer so the search field, not the spacer, soaks up
             // the freed width; otherwise the field lays out at zero width.
             self.spacer.isHidden = true
             revealed.forEach {
@@ -314,7 +314,7 @@ public final class TextSearchBar: UIStackView {
         updateResultsLabel()
     }
 
-    /// Collapse the bar programmatically — the counterpart to `beginSearch`.
+    /// Collapse the bar programmatically, the counterpart to `beginSearch`.
     /// Restores the text view's editability, clears highlights, and animates closed.
     @objc public func endSearch() {
         guard isActive else { return }
