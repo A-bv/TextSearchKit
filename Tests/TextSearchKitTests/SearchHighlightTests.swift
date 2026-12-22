@@ -187,6 +187,27 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertEqual(highlighted, 0)
     }
 
+    func testHighlight_editInsideMatch_thenClear_doesNotCrash() {
+        let tv = UITextView()
+        tv.text = "hello cat"
+        tv.highlight(query: "cat")
+
+        tv.textStorage.deleteCharacters(in: NSRange(location: 8, length: 1)) // delete inside the match
+
+        XCTAssertNoThrow(tv.highlight(query: "")) // clearing a shortened run must not crash
+        XCTAssertEqual(tv.text, "hello ca")
+    }
+
+    func testHighlight_highlightedTextIsArchivable() {
+        let tv = UITextView()
+        tv.text = "cat cat"
+        tv.highlight(query: "cat")
+
+        XCTAssertNoThrow(
+            try NSKeyedArchiver.archivedData(withRootObject: tv.attributedText as Any, requiringSecureCoding: true)
+        )
+    }
+
     func testHighlight_preservesOriginalAttributesAfterClear() {
         let textView = UITextView()
         let font = UIFont.boldSystemFont(ofSize: 22)
@@ -331,18 +352,43 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertEqual(highlightCount(), 0)
     }
 
-    func testSearchBar_textChangedDuringSearch_doesNotCrash() {
+    func testSearchBar_textChangedDuringSearch_reSyncsCounterWithoutCrash() {
+        // Replacing the text during a search is host misuse (the docs say call
+        // endSearch first), but it must not crash and the counter must re-sync to
+        // the new text, including a same-length replacement that a length check
+        // would miss.
         let bar = TextSearchBar()
         let tv = UITextView()
-        tv.text = "cat cat cat"
+        tv.text = "a cat"
         bar.attach(to: tv)
         bar.search("cat")
+        XCTAssertEqual(bar.matchCount, 1)
 
-        tv.text = "x" // text changes out from under the cached matches
-
+        tv.text = "xxxxx" // same length, different text
         XCTAssertNoThrow(bar.nextMatch())
+        XCTAssertEqual(bar.matchCount, 0)        // re-ran against the new text
+        XCTAssertTrue(bar.resultsLabel.isHidden)
+
+        bar.search("x")
+        XCTAssertEqual(bar.matchCount, 5)
+        tv.text = "y" // different length
         XCTAssertNoThrow(bar.previousMatch())
-        XCTAssertTrue(bar.resultsLabel.isHidden) // re-synced to the new text, no match
+        XCTAssertEqual(bar.matchCount, 0)
+    }
+
+    func testSearchBar_readableState_reflectsTheSearch() {
+        let (bar, _, _) = startSearch(text: "cat cat cat", query: "cat")
+        XCTAssertTrue(bar.isSearching)
+        XCTAssertEqual(bar.matchCount, 3)
+        XCTAssertEqual(bar.currentMatchNumber, 1)
+
+        bar.nextMatch()
+        XCTAssertEqual(bar.currentMatchNumber, 2)
+
+        bar.endSearch()
+        XCTAssertFalse(bar.isSearching)
+        XCTAssertEqual(bar.matchCount, 0)
+        XCTAssertNil(bar.currentMatchNumber)
     }
 
     func testSearchBar_searchKeyCommands_areFindAndStep() {
@@ -354,6 +400,43 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertEqual(commands[1].modifierFlags, .command)
         XCTAssertEqual(commands[2].input, "g")
         XCTAssertEqual(commands[2].modifierFlags, [.command, .shift])
+    }
+
+    func testSearchBar_configuration_appliesCustomValues() {
+        let config = TextSearchBar.Configuration(
+            placeholder: "Find",
+            accentColor: .systemIndigo,
+            keyboardType: .emailAddress
+        )
+        let bar = TextSearchBar(configuration: config)
+        let field = bar.arrangedSubviews[1] as? UISearchBar
+        XCTAssertEqual(field?.placeholder, "Find")
+        XCTAssertEqual(field?.keyboardType, .emailAddress)
+        let toggle = bar.arrangedSubviews.last as? UIButton
+        XCTAssertEqual(toggle?.tintColor, .systemIndigo)
+    }
+
+    func testSearchBar_endSearch_clearsHighlightAndKeepsText() {
+        let (bar, tv, _) = startSearch(text: "cat cat", query: "cat")
+        XCTAssertEqual(highlightCount(in: tv), 2)
+
+        bar.endSearch()
+
+        XCTAssertEqual(highlightCount(in: tv), 0) // highlight removed
+        XCTAssertEqual(tv.text, "cat cat")        // text intact
+    }
+
+    func testSearchBar_resultsLabel_scalesWithDynamicType() {
+        XCTAssertTrue(TextSearchBar().resultsLabel.adjustsFontForContentSizeCategory)
+    }
+
+    private func highlightCount(in textView: UITextView) -> Int {
+        var count = 0
+        textView.attributedText.enumerateAttribute(
+            .backgroundColor,
+            in: NSRange(location: 0, length: textView.attributedText.length)
+        ) { value, _, _ in if value != nil { count += 1 } }
+        return count
     }
 
     func testSearchBar_resolvesLocalizedStringsFromBundle() {
@@ -409,7 +492,7 @@ final class SearchHighlightTests: XCTestCase {
 
         bar.beginSearch()
 
-        XCTAssertFalse(bar.isHidden)
+        XCTAssertTrue(bar.isSearching)
         XCTAssertEqual(active, true)
     }
 
@@ -437,9 +520,6 @@ final class SearchHighlightTests: XCTestCase {
     }
 
     func testSearchBar_controlsMeetMinimumTapTarget() {
-        // The collapsed bar lays out just the toggle button (no UISearchBar to
-        // distort the stack host-less). Every control shares the same size
-        // constant, so this guards the 44pt minimum for all of them.
         let container = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 60))
         let bar = TextSearchBar()
         bar.attach(to: UITextView())
@@ -451,9 +531,24 @@ final class SearchHighlightTests: XCTestCase {
         ])
         container.layoutIfNeeded()
 
+        // The collapsed toggle is laid out; confirm it realizes the 44pt floor.
         let toggle = try! XCTUnwrap(bar.arrangedSubviews.last as? UIButton)
         XCTAssertGreaterThanOrEqual(toggle.frame.width, 44, "control too narrow to tap")
         XCTAssertGreaterThanOrEqual(toggle.frame.height, 44, "control too short to tap")
+
+        // Every control carries the same 44pt minimum. The previous/next buttons
+        // are hidden until expanded and the open animation distorts their frames,
+        // so check the constraints rather than animated frames.
+        let buttons = bar.arrangedSubviews.compactMap { $0 as? UIButton }
+        XCTAssertEqual(buttons.count, 3) // previous, next, toggle
+        for button in buttons {
+            XCTAssertTrue(button.constraints.contains {
+                $0.firstAttribute == .width && $0.relation == .greaterThanOrEqual && $0.constant >= 44
+            }, "control has no 44pt minimum width")
+            XCTAssertTrue(button.constraints.contains {
+                $0.firstAttribute == .height && $0.relation == .greaterThanOrEqual && $0.constant >= 44
+            }, "control has no 44pt minimum height")
+        }
     }
 
     // MARK: - TextSearchBar navigation

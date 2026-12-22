@@ -2,6 +2,7 @@ import UIKit
 
 /// A single match occurrence within a `UITextView`.
 public struct MatchResult: Equatable {
+    /// The matched text's range in the text view's string.
     public let range: NSRange
     public init(range: NSRange) {
         self.range = range
@@ -16,10 +17,18 @@ private extension NSAttributedString.Key {
 
 /// Boxes a range's original attributes. A reference type so two adjacent matches
 /// never compare equal: equal attribute values would coalesce into one run and
-/// lose the boundary between the matches.
-private final class SearchHighlightBackup: NSObject {
+/// lose the boundary between the matches. Codable so highlighted text can still be
+/// archived.
+@objc(TSKSearchHighlightBackup)
+private final class SearchHighlightBackup: NSObject, NSSecureCoding {
+    static var supportsSecureCoding: Bool { true }
     let attributes: NSAttributedString
     init(_ attributes: NSAttributedString) { self.attributes = attributes }
+    func encode(with coder: NSCoder) { coder.encode(attributes, forKey: "attributes") }
+    init?(coder: NSCoder) {
+        guard let attributes = coder.decodeObject(of: NSAttributedString.self, forKey: "attributes") else { return nil }
+        self.attributes = attributes
+    }
 }
 
 private enum Constants {
@@ -77,6 +86,8 @@ public extension UITextView {
         UITextView.matchRanges(of: word, in: text ?? "").map(MatchResult.init)
     }
 
+    /// Scrolls the first case-insensitive match of `word` into view. Does nothing
+    /// when there is no match.
     func scrollToFirstMatch(of word: String) {
         if let first = matchPositions(for: word).first {
             scrollRangeToVisible(first.range)
@@ -119,15 +130,28 @@ extension UITextView {
         guard !restorations.isEmpty else { return }
 
         storage.beginEditing()
-        // Restore the saved attributes in place. The characters are never touched,
-        // so two matches that touch can't shift or lose any text.
-        for (range, backup) in restorations where NSMaxRange(range) <= storage.length {
-            backup.enumerateAttributes(
-                in: NSRange(location: 0, length: backup.length),
-                options: []
-            ) { attributes, subRange, _ in
-                let target = NSRange(location: range.location + subRange.location, length: subRange.length)
-                storage.setAttributes(attributes, range: target)
+        // Restore the saved attributes in place; characters are never touched, so
+        // two matches that touch can't shift or lose text. The run may have been
+        // edited while highlighted, so it can be shorter or longer than its backup:
+        // restore only where the backup still overlaps the run, and strip our
+        // attributes from the rest. `range` comes from this storage, so it is in
+        // bounds, and `covered` never exceeds it.
+        for (range, backup) in restorations {
+            let covered = min(range.length, backup.length)
+            if covered > 0 {
+                backup.enumerateAttributes(
+                    in: NSRange(location: 0, length: covered),
+                    options: []
+                ) { attributes, subRange, _ in
+                    let target = NSRange(location: range.location + subRange.location, length: subRange.length)
+                    storage.setAttributes(attributes, range: target)
+                }
+            }
+            if range.length > covered {
+                let tail = NSRange(location: range.location + covered, length: range.length - covered)
+                storage.removeAttribute(.searchHighlight, range: tail)
+                storage.removeAttribute(.backgroundColor, range: tail)
+                storage.removeAttribute(.foregroundColor, range: tail)
             }
         }
         storage.endEditing()

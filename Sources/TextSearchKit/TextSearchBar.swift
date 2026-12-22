@@ -17,8 +17,11 @@ private func localized(_ key: String, comment: String = "") -> String {
 @MainActor
 public final class TextSearchBar: UIStackView {
 
-    /// Customizable strings and accent color, injectable for localization and branding.
+    /// The placeholder, accent color, and keyboard type for the bar. The other UI
+    /// strings (button labels, the counter, key-command titles) are not configurable;
+    /// they ship in English from the package bundle.
     public struct Configuration {
+        /// The search field's placeholder text.
         public var placeholder: String
         /// Tints the buttons and the match highlight.
         public var accentColor: UIColor
@@ -133,12 +136,22 @@ public final class TextSearchBar: UIStackView {
     private var wasEditable = true
     private var currentMatches: [MatchResult] = []
     private var currentMatchIndex: Int = 0
-    /// The text length when the matches were last computed, so navigation can tell
-    /// the text changed out of band and re-run instead of using stale ranges.
-    private var matchesTextLength = 0
+    /// The text when the matches were last computed, so navigation can tell the text
+    /// changed out of band (even to the same length) and re-run instead of stepping
+    /// with stale ranges.
+    private var matchesText = ""
 
     /// Fired when search mode starts (`true`) or ends (`false`).
     public var onActiveChange: ((Bool) -> Void)?
+
+    /// Whether the bar is currently open for searching.
+    public var isSearching: Bool { isActive }
+
+    /// How many matches the current query has, or 0 when the bar is closed.
+    public var matchCount: Int { currentMatches.count }
+
+    /// The active match's 1-based position, or `nil` when there are no matches.
+    public var currentMatchNumber: Int? { currentMatches.isEmpty ? nil : currentMatchIndex + 1 }
 
     public init(configuration: Configuration = Configuration()) {
         self.configuration = configuration
@@ -183,12 +196,15 @@ public final class TextSearchBar: UIStackView {
 
     // MARK: - API
 
-    /// Connect the bar to a text view. Call once before adding to the layout.
+    /// Connect the bar to a text view. Call once, while no search is open; the bar
+    /// keeps a weak reference and drives that text view.
     public func attach(to textView: UITextView) {
         self.textView = textView
     }
 
     /// Expand the bar programmatically — e.g. from a nav-bar button or key command.
+    /// Call `endSearch()` before replacing the text view's text while a search is
+    /// open, or leftover highlight styling can remain on the new text.
     @objc public func beginSearch() {
         guard !isActive else { return }
         isActive = true
@@ -219,9 +235,10 @@ public final class TextSearchBar: UIStackView {
         onActiveChange?(true)
     }
 
-    /// Run a search for `query` from code: expands the bar if it isn't already,
-    /// fills the search field, highlights every match, and moves to the first one.
-    /// An empty `query` clears the current search.
+    /// Run a search for `query` from code: expands the bar (showing the keyboard) if
+    /// it isn't already, fills the search field, highlights every match, and moves to
+    /// the first one. An empty `query` clears the current search. Call `endSearch()`
+    /// before replacing the text view's text while a search is open.
     public func search(_ query: String) {
         if !isActive { beginSearch() }
         searchField.text = query
@@ -250,12 +267,16 @@ public final class TextSearchBar: UIStackView {
         return [find, next, prev]
     }
 
+    /// Move to the next match, wrapping to the first after the last. Does nothing
+    /// when there are no matches.
     @objc public func nextMatch() {
         guard !currentMatches.isEmpty else { return }
         currentMatchIndex = (currentMatchIndex + 1) % currentMatches.count
         applyCurrentMatch()
     }
 
+    /// Move to the previous match, wrapping to the last before the first. Does
+    /// nothing when there are no matches.
     @objc public func previousMatch() {
         guard !currentMatches.isEmpty else { return }
         currentMatchIndex = (currentMatchIndex - 1 + currentMatches.count) % currentMatches.count
@@ -270,7 +291,7 @@ public final class TextSearchBar: UIStackView {
         // One regex pass: highlight returns the ranges it applied, reused as the match set.
         let ranges = textView.highlight(query: query, color: configuration.accentColor)
         currentMatches = ranges.map(MatchResult.init)
-        matchesTextLength = textView.textStorage.length
+        matchesText = textView.text ?? ""
         if let first = ranges.first {
             textView.updateActiveMatch(to: first, among: ranges, color: configuration.accentColor)
             textView.scrollRangeToVisible(first)
@@ -280,9 +301,9 @@ public final class TextSearchBar: UIStackView {
 
     private func applyCurrentMatch() {
         guard let textView, !currentMatches.isEmpty else { return }
-        // If the text changed out from under us the cached ranges are stale and
-        // could be out of bounds; re-run against the current text instead.
-        guard textView.textStorage.length == matchesTextLength else {
+        // If the text changed out from under us the cached ranges are stale, even
+        // when the new text has the same length; re-run against the current text.
+        guard textView.text == matchesText else {
             runSearch(query: searchField.text ?? "")
             return
         }
@@ -291,12 +312,6 @@ public final class TextSearchBar: UIStackView {
         textView.updateActiveMatch(to: active, among: ranges, color: configuration.accentColor)
         textView.scrollRangeToVisible(active)
         updateResultsLabel()
-    }
-
-    // MARK: - Private
-
-    @objc private func handleToggle() {
-        if isActive { endSearch() } else { beginSearch() }
     }
 
     /// Collapse the bar programmatically — the counterpart to `beginSearch`.
@@ -330,7 +345,15 @@ public final class TextSearchBar: UIStackView {
         animator.startAnimation()
 
         onActiveChange?(false)
+        // Dismisses the keyboard. This resigns first responder across the host's
+        // whole window, not only the search field.
         window?.endEditing(true)
+    }
+
+    // MARK: - Private
+
+    @objc private func handleToggle() {
+        if isActive { endSearch() } else { beginSearch() }
     }
 
     private func updateResultsLabel() {
@@ -378,6 +401,8 @@ public final class TextSearchBar: UIStackView {
 
 // MARK: - UISearchBarDelegate
 
+/// The bar is its own search field's delegate. These methods are public only to
+/// satisfy `UISearchBarDelegate`; they are not meant to be called directly.
 extension TextSearchBar: UISearchBarDelegate {
     public func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         runSearch(query: searchText)
