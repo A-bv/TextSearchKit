@@ -1,6 +1,6 @@
 # TextSearchKit
 
-A drop-in find-and-highlight bar for `UITextView`. Attach `TextSearchBar` to any text view: it highlights matches as you type, counts them, and steps through them. No dependencies.
+**A search bar for a UIKit text view that highlights matches as you type, counts them, and steps through them.**
 
 [![CI](https://github.com/A-bv/TextSearchKit/actions/workflows/ci.yml/badge.svg)](https://github.com/A-bv/TextSearchKit/actions/workflows/ci.yml)
 ![Swift 5.9](https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white)
@@ -14,22 +14,14 @@ A drop-in find-and-highlight bar for `UITextView`. Attach `TextSearchBar` to any
 
 ## Why this exists
 
-TextSearchKit gives a `UITextView` an in-app find bar on **iOS 15 and below**, where UIKit has no built-in one (the system find bar, [`UIFindInteraction`](https://developer.apple.com/documentation/uikit/uifindinteraction), arrived in iOS 16). On those versions it offers live match highlighting, a match counter, next and previous navigation, and keyboard shortcuts.
+TextSearchKit gives a `UITextView` an in-app find bar on **iOS 15 and below**, where UIKit has no built-in one (the system find bar, [`UIFindInteraction`](https://developer.apple.com/documentation/uikit/uifindinteraction), arrived in iOS 16).
 
 ## Install
-
-**Requirements:** iOS 13+, Swift 5.9+, Xcode 15+.
 
 Swift Package Manager. In Xcode, **File ▸ Add Package Dependencies…** with:
 
 ```
 https://github.com/A-bv/TextSearchKit
-```
-
-or in `Package.swift`:
-
-```swift
-.package(url: "https://github.com/A-bv/TextSearchKit.git", from: "1.6.0")
 ```
 
 ## Usage
@@ -77,11 +69,11 @@ override var keyCommands: [UIKeyCommand]? { searchBar.searchKeyCommands }
 @objc func previousMatch() { searchBar.previousMatch() }
 ```
 
-`Cmd+F` opens search, `Cmd+G` and `Cmd+Shift+G` step forward and back. A test covers the command set; the responder-chain delivery is not tested.
+`Cmd+F` opens search, `Cmd+G` and `Cmd+Shift+G` step forward and back.
 
 ### Highlight without the bar
 
-The engine is a `UITextView` extension you can use on its own:
+The Engine is a `UITextView` extension you can use on its own:
 
 ```swift
 textView.highlight(query: "swift")     // highlight every match, returns the ranges
@@ -90,7 +82,7 @@ textView.matchPositions(for: "swift")
 textView.scrollToFirstMatch(of: "swift")
 ```
 
-Clear the highlight (an empty query) before you change the text: the engine does not track edits made while matches are showing. `TextSearchBar` blocks the user's own typing during a search, so if you replace the text in code, call `endSearch()` first.
+Clear the highlight (an empty query) before you change the text: the Engine does not track edits made while matches are showing. `TextSearchBar` blocks the user's own typing during a search, so if you replace the text in code, call `endSearch()` first.
 
 ## Customization
 
@@ -107,7 +99,7 @@ The accent color tints the buttons and the highlight.
 ## Behavior
 
 - Matching is literal and case-insensitive, but accent- and form-sensitive: `é` does not match `e`, and a differently composed `é` may not match. Matches never overlap, and a whitespace-only query highlights nothing.
-- Fonts, links, and other attributes are preserved; a match's text and background colors are replaced while it is highlighted, then restored when the search clears (as long as the text is not edited while matches are showing).
+- Fonts, links, and other attributes are preserved; a match's text and background colors are replaced while it is highlighted, then restored when the search clears.
 - Editing pauses during a search and is restored on close, so a read-only text view stays read-only.
 
 ## Accessibility
@@ -149,7 +141,7 @@ xcodebuild test -scheme TextSearchKit \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-CI also compiles the library and tests in Swift 6 language mode, so the code stays clean under strict concurrency without raising the Swift 5.9 floor.
+The tests cover matching, highlighting and its contrast, and the bar's state and key command set; delivery of the key commands through the responder chain is not tested. CI also compiles the library and tests in Swift 6 language mode, so the code stays clean under strict concurrency without raising the Swift 5.9 floor.
 
 ## License
 
