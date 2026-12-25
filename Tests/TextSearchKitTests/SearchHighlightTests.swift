@@ -299,19 +299,23 @@ final class SearchHighlightTests: SearchKitTestCase {
     }
 
     func testHighlight_translucentBackground_meetsAA() {
-        // A half-transparent background flattens onto the system surface before the
-        // match color is composited, and the text must still clear AA against it.
+        // A near-transparent dark background in light mode shows on a light surface.
+        // The color must be chosen against that flattened surface: read as opaque
+        // black it would pick light text and fail AA on the light surface. 15% black
+        // sits far enough from white that the inactive match catches that regression.
         let tv = UITextView()
-        let system = UIColor.systemBackground.resolvedColor(with: tv.traitCollection)
-        let translucent = UIColor.white.withAlphaComponent(0.5)
+        tv.overrideUserInterfaceStyle = .light
+        let translucent = UIColor.black.withAlphaComponent(0.15)
         tv.backgroundColor = translucent
         tv.text = "cat cat"
-        let ranges = tv.highlight(query: "cat", color: .systemIndigo,
+        let ranges = tv.highlight(query: "cat", color: UIColor(white: 0.35, alpha: 1),
                                   activeRange: NSRange(location: 0, length: 3))
-        let flattened = opaqueColor(translucent, over: system)
+        let flattened = opaqueColor(translucent, over: UIColor.systemBackground.resolvedColor(with: tv.traitCollection))
         for range in ranges {
-            let fg = tv.attributedText.attribute(.foregroundColor, at: range.location, effectiveRange: nil) as? UIColor
-            let bg = tv.attributedText.attribute(.backgroundColor, at: range.location, effectiveRange: nil) as? UIColor
+            let fg = (tv.attributedText.attribute(.foregroundColor, at: range.location, effectiveRange: nil) as? UIColor)?
+                .resolvedColor(with: tv.traitCollection)
+            let bg = (tv.attributedText.attribute(.backgroundColor, at: range.location, effectiveRange: nil) as? UIColor)?
+                .resolvedColor(with: tv.traitCollection)
             let shown = opaqueColor(bg!, over: flattened)
             XCTAssertGreaterThanOrEqual(contrastRatio(fg!, shown), 4.5, "low contrast on a translucent background")
         }
