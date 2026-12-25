@@ -320,4 +320,29 @@ final class SearchHighlightTests: SearchKitTestCase {
             XCTAssertGreaterThanOrEqual(contrastRatio(fg!, shown), 4.5, "low contrast on a translucent background")
         }
     }
+
+    func testHighlight_foregroundAdaptsToAppearanceChange() {
+        // The stored color is dynamic. Resolved for light and for dark it must each
+        // clear AA against the match color shown in that appearance, so the contrast
+        // survives a light <-> dark switch while the highlight stays on screen. An
+        // inactive match over the system background makes the surface, and so the
+        // chosen text color, differ between the two appearances.
+        let tv = UITextView()
+        tv.text = "cat"
+        tv.highlight(query: "cat", color: .systemBlue)
+        let fg = tv.attributedText.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor
+        let bg = tv.attributedText.attribute(.backgroundColor, at: 0, effectiveRange: nil) as? UIColor
+
+        var chosen: [UIColor] = []
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            let shown = opaqueColor(bg!.resolvedColor(with: traits),
+                                    over: UIColor.systemBackground.resolvedColor(with: traits))
+            let resolved = fg!.resolvedColor(with: traits)
+            chosen.append(resolved)
+            XCTAssertGreaterThanOrEqual(contrastRatio(resolved, shown), 4.5,
+                                        "low contrast in \(style == .light ? "light" : "dark")")
+        }
+        XCTAssertEqual(chosen, [.black, .white]) // recomputed per appearance, not frozen at highlight time
+    }
 }

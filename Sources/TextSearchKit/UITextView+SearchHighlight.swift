@@ -131,31 +131,34 @@ extension UITextView {
 
     /// The text color (black or white) with the higher WCAG contrast against the
     /// color a match actually shows: the accent at its active or inactive opacity,
-    /// composited over the text view's background, resolved for the current light or
-    /// dark appearance. A translucent or clear background (or none) is assumed to sit
-    /// over the system background, since the real backdrop behind the view is unknown.
+    /// composited over the text view's background. A translucent or clear background
+    /// (or none) is assumed to sit over the system background, since the real backdrop
+    /// behind the view is unknown. The color is dynamic, so it recomputes when the
+    /// light or dark appearance changes and the contrast keeps holding in both.
     fileprivate func highlightForeground(for accent: UIColor, isActive: Bool) -> UIColor {
         let alpha = isActive ? 1 : Constants.inactiveAlpha
-        let base = (backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection)
-        let tint = accent.resolvedColor(with: traitCollection)
-        var tr: CGFloat = 0, tg: CGFloat = 0, tb: CGFloat = 0, ta: CGFloat = 0
-        var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
-        guard tint.getRed(&tr, green: &tg, blue: &tb, alpha: &ta),
-              base.getRed(&br, green: &bg, blue: &bb, alpha: &ba) else { return .white }
-        // A translucent or clear background shows over whatever is behind the view.
-        // That backdrop is unknown, so flatten the base onto the system background to
-        // keep the contrast calculation well defined instead of reading it as opaque.
-        if ba < 1 {
-            var sr: CGFloat = 0, sg: CGFloat = 0, sb: CGFloat = 0, sa: CGFloat = 0
-            UIColor.systemBackground.resolvedColor(with: traitCollection)
-                .getRed(&sr, green: &sg, blue: &sb, alpha: &sa)
-            br = ba * br + (1 - ba) * sr
-            bg = ba * bg + (1 - ba) * sg
-            bb = ba * bb + (1 - ba) * sb
+        return UIColor { [weak self] traits in
+            let base = (self?.backgroundColor ?? .systemBackground).resolvedColor(with: traits)
+            let tint = accent.resolvedColor(with: traits)
+            var tr: CGFloat = 0, tg: CGFloat = 0, tb: CGFloat = 0, ta: CGFloat = 0
+            var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+            guard tint.getRed(&tr, green: &tg, blue: &tb, alpha: &ta),
+                  base.getRed(&br, green: &bg, blue: &bb, alpha: &ba) else { return .white }
+            // A translucent or clear background shows over whatever is behind the view.
+            // That backdrop is unknown, so flatten the base onto the system background to
+            // keep the contrast calculation well defined instead of reading it as opaque.
+            if ba < 1 {
+                var sr: CGFloat = 0, sg: CGFloat = 0, sb: CGFloat = 0, sa: CGFloat = 0
+                UIColor.systemBackground.resolvedColor(with: traits)
+                    .getRed(&sr, green: &sg, blue: &sb, alpha: &sa)
+                br = ba * br + (1 - ba) * sr
+                bg = ba * bg + (1 - ba) * sg
+                bb = ba * bb + (1 - ba) * sb
+            }
+            func mix(_ x: CGFloat, _ y: CGFloat) -> CGFloat { alpha * x + (1 - alpha) * y }
+            let shown = UIColor(red: mix(tr, br), green: mix(tg, bg), blue: mix(tb, bb), alpha: 1)
+            return shown.readableForegroundColor
         }
-        func mix(_ x: CGFloat, _ y: CGFloat) -> CGFloat { alpha * x + (1 - alpha) * y }
-        let shown = UIColor(red: mix(tr, br), green: mix(tg, bg), blue: mix(tb, bb), alpha: 1)
-        return shown.readableForegroundColor
     }
 
     /// Restores every range we previously highlighted back to its original styling.
