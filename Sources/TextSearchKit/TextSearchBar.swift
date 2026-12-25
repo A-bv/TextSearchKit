@@ -24,7 +24,7 @@ public final class TextSearchBar: UIStackView {
 
     /// The placeholder, accent color, and keyboard type for the bar. The other UI
     /// strings (button labels, the counter, key-command titles) are not configurable;
-    /// they ship in English from the package bundle.
+    /// they ship in English and French from the package bundle.
     public struct Configuration {
         /// The search field's placeholder text.
         public var placeholder: String

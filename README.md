@@ -120,7 +120,7 @@ The accent color tints the buttons and the highlight.
 
 ## Localization
 
-The placeholder is configurable through `Configuration`. The other UI strings (button labels, the counter, key-command titles) ship in English from the package's own bundle.
+The placeholder is configurable through `Configuration`. The other UI strings (button labels, the counter, key-command titles) ship in English and French from the package's own bundle. iOS shows French only when the host app itself supports French, or sets `CFBundleAllowMixedLocalizations`.
 
 ## Architecture
 
