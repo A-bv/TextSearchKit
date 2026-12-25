@@ -8,13 +8,11 @@
 ![SPM](https://img.shields.io/badge/SPM-compatible-success)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
+TextSearchKit gives a `UITextView` an in-app find bar on **iOS 15 and below**, where UIKit has no built-in one (the system find bar, [`UIFindInteraction`](https://developer.apple.com/documentation/uikit/uifindinteraction), arrived in iOS 16).
+
 <p align="center">
   <img src=".github/demo.gif" alt="Typing a query and stepping through highlighted matches" width="380">
 </p>
-
-## Why this exists
-
-TextSearchKit gives a `UITextView` an in-app find bar on **iOS 15 and below**, where UIKit has no built-in one (the system find bar, [`UIFindInteraction`](https://developer.apple.com/documentation/uikit/uifindinteraction), arrived in iOS 16).
 
 ## Install
 
@@ -141,7 +139,7 @@ xcodebuild test -scheme TextSearchKit \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-The tests cover matching, highlighting and its contrast, and the bar's state and key command set; delivery of the key commands through the responder chain is not tested. CI also compiles the library and tests in Swift 6 language mode, so the code stays clean under strict concurrency without raising the Swift 5.9 floor.
+The tests cover matching, highlighting and its contrast, and the bar's state and key command set; delivery of the key commands through the responder chain is not tested.
 
 ## License
 
