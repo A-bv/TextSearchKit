@@ -1,8 +1,13 @@
 import UIKit
 
+/// The package's own resource bundle. Internal so tests can read its localizations.
+enum TextSearchKitResources {
+    static let bundle = Bundle.module
+}
+
 /// Looks up a TextSearchKit UI string from the package's bundle.
 private func localized(_ key: String, comment: String = "") -> String {
-    NSLocalizedString(key, bundle: .module, comment: comment)
+    NSLocalizedString(key, bundle: TextSearchKitResources.bundle, comment: comment)
 }
 
 /// A drop-in search bar for any `UITextView`. Starts collapsed as a magnifying-glass

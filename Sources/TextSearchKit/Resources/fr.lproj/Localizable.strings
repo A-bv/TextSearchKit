@@ -1,0 +1,29 @@
+/* Default placeholder shown in the search field. */
+"search.placeholder" = "Rechercher…";
+
+/* Accessibility label for the toggle button when search is closed. */
+"search.open" = "Rechercher";
+
+/* Accessibility label for the toggle button when search is open. */
+"search.close" = "Fermer la recherche";
+
+/* Accessibility label for the previous-match button. */
+"search.previous" = "Résultat précédent";
+
+/* Accessibility label for the next-match button. */
+"search.next" = "Résultat suivant";
+
+/* Key command discoverability title to open search. */
+"search.command.find" = "Rechercher";
+
+/* Key command discoverability title to step to the next match. */
+"search.command.next" = "Résultat suivant";
+
+/* Key command discoverability title to step to the previous match. */
+"search.command.previous" = "Résultat précédent";
+
+/* Results counter, e.g. "3 of 12". %1$d is the current match, %2$d is the total. */
+"search.results" = "%1$d sur %2$d";
+
+/* Shown and announced when a non-empty query has no matches. */
+"search.noMatches" = "Aucun résultat";

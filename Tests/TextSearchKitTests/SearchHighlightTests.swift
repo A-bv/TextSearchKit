@@ -296,6 +296,16 @@ final class SearchHighlightTests: XCTestCase {
         return UIColor(red: a * r + (1 - a) * br, green: a * g + (1 - a) * bg, blue: a * b + (1 - a) * bb, alpha: 1)
     }
 
+    // A UI string as the package resolves it in the current locale, so string
+    // assertions pass whatever language the simulator runs in.
+    private func localized(_ key: String) -> String {
+        NSLocalizedString(key, bundle: TextSearchKitResources.bundle, comment: "")
+    }
+
+    private func counter(_ current: Int, _ total: Int) -> String {
+        String(format: localized("search.results"), current, total)
+    }
+
     // MARK: - TextSearchBar
 
     func testSearchBar_collapsed_pinsButtonToTrailingEdgeWithoutACallerSpacer() {
@@ -385,14 +395,14 @@ final class SearchHighlightTests: XCTestCase {
 
         bar.search("cat")
 
-        XCTAssertEqual(bar.resultsLabel.text, "1 of 3")
+        XCTAssertEqual(bar.resultsLabel.text, counter(1, 3))
         let field = bar.arrangedSubviews[1] as? UISearchBar
         XCTAssertEqual(field?.text, "cat")   // field reflects the query
         XCTAssertEqual(highlightCount(), 3)
 
         bar.search("dog")                    // a follow-up query with no match
         XCTAssertFalse(bar.resultsLabel.isHidden)
-        XCTAssertEqual(bar.resultsLabel.text, "No matches")
+        XCTAssertEqual(bar.resultsLabel.text, localized("search.noMatches"))
         XCTAssertEqual(highlightCount(), 0)
     }
 
@@ -411,7 +421,7 @@ final class SearchHighlightTests: XCTestCase {
         tv.text = "xxxxx" // same length, different text
         XCTAssertNoThrow(bar.nextMatch())
         XCTAssertEqual(bar.matchCount, 0)        // re-ran against the new text
-        XCTAssertEqual(bar.resultsLabel.text, "No matches")
+        XCTAssertEqual(bar.resultsLabel.text, localized("search.noMatches"))
 
         bar.search("x")
         XCTAssertEqual(bar.matchCount, 5)
@@ -524,7 +534,25 @@ final class SearchHighlightTests: XCTestCase {
         // raw key ("search.open") instead of the resolved text.
         let bar = TextSearchBar()
         let toggle = bar.arrangedSubviews.last as? UIButton
-        XCTAssertEqual(toggle?.accessibilityLabel, "Search")
+        // A misconfigured bundle makes NSLocalizedString return the raw key instead.
+        XCTAssertNotEqual(toggle?.accessibilityLabel, "search.open")
+        XCTAssertFalse(toggle?.accessibilityLabel?.isEmpty ?? true)
+    }
+
+    func testLocalization_frenchMatchesEnglishKeys() throws {
+        let bundle = TextSearchKitResources.bundle
+        func keys(_ language: String) throws -> Set<String> {
+            let url = try XCTUnwrap(
+                bundle.url(forResource: "Localizable", withExtension: "strings",
+                           subdirectory: nil, localization: language),
+                "missing \(language) strings"
+            )
+            let dict = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+            return Set(dict.keys)
+        }
+        let english = try keys("en")
+        XCTAssertFalse(english.isEmpty)
+        XCTAssertEqual(english, try keys("fr")) // both languages define the same keys
     }
 
     func testSearchBar_beginSearch_disablesEditingWhileActive() {
@@ -661,34 +689,34 @@ final class SearchHighlightTests: XCTestCase {
     func testSearchBar_nextMatch_advancesWrapsAndMovesActiveHighlight() {
         let (bar, textView, _) = startSearch(text: "cat cat cat", query: "cat")
         let ranges = textView.matchPositions(for: "cat").map(\.range)
-        XCTAssertEqual(bar.resultsLabel.text, "1 of 3")
+        XCTAssertEqual(bar.resultsLabel.text, counter(1, 3))
 
         bar.nextMatch()
-        XCTAssertEqual(bar.resultsLabel.text, "2 of 3")
+        XCTAssertEqual(bar.resultsLabel.text, counter(2, 3))
         XCTAssertEqual(backgroundAlpha(in: textView, at: ranges[1]), 1.0, accuracy: 0.01)
         XCTAssertLessThan(backgroundAlpha(in: textView, at: ranges[0]), 1.0)
 
         bar.nextMatch()
-        XCTAssertEqual(bar.resultsLabel.text, "3 of 3")
+        XCTAssertEqual(bar.resultsLabel.text, counter(3, 3))
 
         bar.nextMatch() // wraps back to the first match
-        XCTAssertEqual(bar.resultsLabel.text, "1 of 3")
+        XCTAssertEqual(bar.resultsLabel.text, counter(1, 3))
         XCTAssertEqual(backgroundAlpha(in: textView, at: ranges[0]), 1.0, accuracy: 0.01)
     }
 
     func testSearchBar_previousMatch_wrapsBackward() {
         let (bar, _, _) = startSearch(text: "cat cat cat", query: "cat")
-        XCTAssertEqual(bar.resultsLabel.text, "1 of 3")
+        XCTAssertEqual(bar.resultsLabel.text, counter(1, 3))
 
         bar.previousMatch() // wraps to the last match
-        XCTAssertEqual(bar.resultsLabel.text, "3 of 3")
+        XCTAssertEqual(bar.resultsLabel.text, counter(3, 3))
     }
 
     func testSearchBar_noMatches_showsNoMatchesAndDisablesNavigation() {
         let (bar, _, _) = startSearch(text: "cat cat", query: "zzz")
 
         XCTAssertFalse(bar.resultsLabel.isHidden)
-        XCTAssertEqual(bar.resultsLabel.text, "No matches")
+        XCTAssertEqual(bar.resultsLabel.text, localized("search.noMatches"))
         let prev = bar.arrangedSubviews[2] as? UIButton
         let next = bar.arrangedSubviews[3] as? UIButton
         XCTAssertEqual(prev?.isEnabled, false)
