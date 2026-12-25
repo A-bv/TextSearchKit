@@ -218,9 +218,9 @@ public final class TextSearchBar: UIStackView {
 
         let revealed: [UIView] = [searchField, prevButton, nextButton]
         revealed.forEach { $0.alpha = 0 }
-        let animator = UIViewPropertyAnimator(duration: Constants.expandDuration, dampingRatio: Constants.expandDamping) {
-            // Collapse the spacer so the search field, not the spacer, soaks up
-            // the freed width; otherwise the field lays out at zero width.
+        // Collapse the spacer so the search field, not the spacer, soaks up the
+        // freed width; otherwise the field lays out at zero width.
+        let reveal = {
             self.spacer.isHidden = true
             revealed.forEach {
                 $0.isHidden = false
@@ -228,11 +228,20 @@ public final class TextSearchBar: UIStackView {
             }
             self.layoutIfNeeded()
         }
-        animator.addCompletion { _ in
+        let focus = {
             guard self.isActive else { return }
             self.searchField.becomeFirstResponder()
         }
-        animator.startAnimation()
+        if UIAccessibility.isReduceMotionEnabled {
+            reveal()
+            focus()
+        } else {
+            let animator = UIViewPropertyAnimator(
+                duration: Constants.expandDuration, dampingRatio: Constants.expandDamping, animations: reveal
+            )
+            animator.addCompletion { _ in focus() }
+            animator.startAnimation()
+        }
 
         onActiveChange?(true)
     }
@@ -331,9 +340,9 @@ public final class TextSearchBar: UIStackView {
 
         morphIcon(to: "magnifyingglass")
 
-        let animator = UIViewPropertyAnimator(duration: Constants.expandDuration, dampingRatio: Constants.expandDamping) {
-            // Bring the spacer back so the collapsed bar pins the toggle to the
-            // trailing edge again.
+        // Bring the spacer back so the collapsed bar pins the toggle to the
+        // trailing edge again.
+        let collapse = {
             self.spacer.isHidden = false
             [self.searchField, self.prevButton, self.nextButton].forEach {
                 $0.alpha = 0
@@ -341,10 +350,19 @@ public final class TextSearchBar: UIStackView {
             }
             self.layoutIfNeeded()
         }
-        animator.addCompletion { _ in
+        let restoreAlpha = {
             [self.searchField, self.prevButton, self.nextButton].forEach { $0.alpha = 1 }
         }
-        animator.startAnimation()
+        if UIAccessibility.isReduceMotionEnabled {
+            collapse()
+            restoreAlpha()
+        } else {
+            let animator = UIViewPropertyAnimator(
+                duration: Constants.expandDuration, dampingRatio: Constants.expandDamping, animations: collapse
+            )
+            animator.addCompletion { _ in restoreAlpha() }
+            animator.startAnimation()
+        }
 
         onActiveChange?(false)
         // Dismiss the keyboard by resigning only the bar's own field, so another
@@ -376,7 +394,14 @@ public final class TextSearchBar: UIStackView {
     }
 
     /// Spins the icon down to nothing, swaps the symbol, then springs back in.
+    /// With Reduce Motion on, the symbol is swapped with no rotation or spring.
     private func morphIcon(to systemName: String) {
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            toggleButton.transform = .identity
+            toggleButton.alpha = 1
+            toggleButton.setImage(Self.symbolImage(systemName), for: .normal)
+            return
+        }
         UIView.animate(withDuration: Constants.iconOutDuration, delay: 0, options: .curveEaseIn) {
             self.toggleButton.transform = CGAffineTransform(scaleX: 0.01, y: 0.01)
                 .rotated(by: Constants.iconRotation)
