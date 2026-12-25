@@ -390,8 +390,9 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertEqual(field?.text, "cat")   // field reflects the query
         XCTAssertEqual(highlightCount(), 3)
 
-        bar.search("dog")                    // a follow-up query updates in place
-        XCTAssertTrue(bar.resultsLabel.isHidden) // no match -> counter hidden
+        bar.search("dog")                    // a follow-up query with no match
+        XCTAssertFalse(bar.resultsLabel.isHidden)
+        XCTAssertEqual(bar.resultsLabel.text, "No matches")
         XCTAssertEqual(highlightCount(), 0)
     }
 
@@ -410,7 +411,7 @@ final class SearchHighlightTests: XCTestCase {
         tv.text = "xxxxx" // same length, different text
         XCTAssertNoThrow(bar.nextMatch())
         XCTAssertEqual(bar.matchCount, 0)        // re-ran against the new text
-        XCTAssertTrue(bar.resultsLabel.isHidden)
+        XCTAssertEqual(bar.resultsLabel.text, "No matches")
 
         bar.search("x")
         XCTAssertEqual(bar.matchCount, 5)
@@ -647,10 +648,11 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertEqual(bar.resultsLabel.text, "3 of 3")
     }
 
-    func testSearchBar_noMatches_hidesCounterAndDisablesNavigation() {
+    func testSearchBar_noMatches_showsNoMatchesAndDisablesNavigation() {
         let (bar, _, _) = startSearch(text: "cat cat", query: "zzz")
 
-        XCTAssertTrue(bar.resultsLabel.isHidden)
+        XCTAssertFalse(bar.resultsLabel.isHidden)
+        XCTAssertEqual(bar.resultsLabel.text, "No matches")
         let prev = bar.arrangedSubviews[2] as? UIButton
         let next = bar.arrangedSubviews[3] as? UIButton
         XCTAssertEqual(prev?.isEnabled, false)

@@ -24,3 +24,6 @@
 
 /* Results counter, e.g. "3 of 12". %1$d is the current match, %2$d is the total. */
 "search.results" = "%1$d of %2$d";
+
+/* Shown and announced when a non-empty query has no matches. */
+"search.noMatches" = "No matches";

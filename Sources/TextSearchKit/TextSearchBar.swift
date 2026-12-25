@@ -360,18 +360,16 @@ public final class TextSearchBar: UIStackView {
         let hasMatches = !currentMatches.isEmpty
         prevButton.isEnabled = hasMatches
         nextButton.isEnabled = hasMatches
-        guard hasMatches, let query = searchField.text, !query.isEmpty else {
+        guard let query = searchField.text, !query.isEmpty else {
             resultsLabel.isHidden = true
             return
         }
         resultsLabel.isHidden = false
-        let text = String(
-            format: localized("search.results"),
-            currentMatchIndex + 1,
-            currentMatches.count
-        )
+        let text = hasMatches
+            ? String(format: localized("search.results"), currentMatchIndex + 1, currentMatches.count)
+            : localized("search.noMatches")
         resultsLabel.text = text
-        // Let VoiceOver users hear the updated position as they step through matches.
+        // Let VoiceOver users hear the position, or that nothing matched.
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
