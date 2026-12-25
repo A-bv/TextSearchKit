@@ -122,14 +122,23 @@ The accent color tints the buttons and the highlight.
 
 The placeholder is configurable through `Configuration`. The other UI strings (button labels, the counter, key-command titles) ship in English from the package's own bundle.
 
-## How it works
+## Architecture
 
-TextSearchKit has two parts, and no dependencies, no networking, and nothing saved to disk.
+The library is a search bar for a UIKit text view: it has no app, no storage, no networking and no dependencies. The code has two public parts:
 
-- **The engine** is a `UITextView` extension. It finds case-insensitive matches with one regular expression, paints a highlight by adding color attributes to the matched ranges, and restores the saved attributes in place when the highlight clears, where the text was not edited. The matching is a pure, non-isolated function; the rest runs on the main actor.
-- **The bar** (`TextSearchBar`) is a `UIStackView` that drives the engine. It keeps a weak reference to the text view, calls the engine to highlight and to move the active match, holds the match list and the current index, and reports the count through `resultsLabel` and the read-only state.
+- **Engine** finds and paints the matches: an extension of `UITextView`. It finds the case-insensitive matches with one regular expression, and paints a highlight by adding color attributes to the matched ranges.
+  - e.g. `highlight(query:color:activeRange:)`.
+- **Bar** drives the Engine: `TextSearchBar`, a `UIStackView` subclass, keeps a weak reference to the text view, asks the Engine to highlight and to move the active match, holds the match list and the current match, and shows the position in a label.
+  - e.g. "2 of 5" in `resultsLabel`.
 
-The engine knows nothing about the bar, so the highlight functions can be used on their own. The text must not change while a search is open: the bar blocks the user's typing, but a change made in code is not tracked, so call `endSearch()` first.
+The Engine knows nothing about the Bar, so the highlight functions work without it.
+
+Design choices:
+
+- **Restoring:** each highlighted range stores its original attributes, so clearing the highlight puts them back in place, in every match that was not edited.
+- **Text color:** a match's text is black or white, whichever has the higher contrast against the color the match shows. That color is the accent color over the text view's background, at full strength for the active match and dimmed for the others.
+- **Edits during a search:** the Bar turns editing off in the text view during a search, so the user cannot move the matches.
+- **Concurrency:** the matching is a pure function with no actor isolation, and the Bar and the Engine's public functions run on the main actor.
 
 ## Tests
 
