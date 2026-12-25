@@ -114,7 +114,7 @@ The accent color tints the buttons and the highlight.
 
 - 44pt minimum tap targets, and controls scale with Dynamic Type.
 - VoiceOver announces the "X of Y" position as you step through matches, or "No matches" when a query finds nothing.
-- Match text color is chosen for at least 4.5:1 contrast against the color each match actually shows, in light and dark.
+- Match text color is chosen for at least 4.5:1 contrast against the color each match actually shows, in light and dark. A translucent or clear text view background is assumed to sit over the system background, since the real backdrop behind the view is unknown.
 - Right-to-left layouts mirror correctly.
 - Honors Reduce Motion: the open and close animation and the icon's spin are skipped when it is on.
 

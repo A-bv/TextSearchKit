@@ -276,4 +276,40 @@ final class SearchHighlightTests: SearchKitTestCase {
             }
         }
     }
+
+    func testHighlight_clearBackground_meetsAAOverSystemBackground() {
+        // A clear text view: the match shows over the system surface, so contrast
+        // must be judged against that, not against the clear color read as opaque.
+        let tv = UITextView()
+        tv.backgroundColor = .clear
+        tv.text = "cat cat"
+        let ranges = tv.highlight(query: "cat", color: .systemIndigo,
+                                  activeRange: NSRange(location: 0, length: 3))
+        let system = UIColor.systemBackground.resolvedColor(with: tv.traitCollection)
+        for range in ranges {
+            let fg = tv.attributedText.attribute(.foregroundColor, at: range.location, effectiveRange: nil) as? UIColor
+            let bg = tv.attributedText.attribute(.backgroundColor, at: range.location, effectiveRange: nil) as? UIColor
+            let shown = opaqueColor(bg!, over: system) // clear base flattens to the system surface
+            XCTAssertGreaterThanOrEqual(contrastRatio(fg!, shown), 4.5, "low contrast on a clear background")
+        }
+    }
+
+    func testHighlight_translucentBackground_meetsAA() {
+        // A half-transparent background flattens onto the system surface before the
+        // match color is composited, and the text must still clear AA against it.
+        let tv = UITextView()
+        let system = UIColor.systemBackground.resolvedColor(with: tv.traitCollection)
+        let translucent = UIColor.white.withAlphaComponent(0.5)
+        tv.backgroundColor = translucent
+        tv.text = "cat cat"
+        let ranges = tv.highlight(query: "cat", color: .systemIndigo,
+                                  activeRange: NSRange(location: 0, length: 3))
+        let flattened = opaqueColor(translucent, over: system)
+        for range in ranges {
+            let fg = tv.attributedText.attribute(.foregroundColor, at: range.location, effectiveRange: nil) as? UIColor
+            let bg = tv.attributedText.attribute(.backgroundColor, at: range.location, effectiveRange: nil) as? UIColor
+            let shown = opaqueColor(bg!, over: flattened)
+            XCTAssertGreaterThanOrEqual(contrastRatio(fg!, shown), 4.5, "low contrast on a translucent background")
+        }
+    }
 }
