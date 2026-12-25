@@ -14,14 +14,22 @@ A drop-in find-and-highlight bar for `UITextView`. Attach `TextSearchBar` to any
 
 ## Why this exists
 
-TextSearchKit lets users search text in a `UITextView` on **iOS 15 and below**, where there is no native option: a built-in find bar only arrived with iOS 16 ([`UIFindInteraction`](https://developer.apple.com/documentation/uikit/uifindinteraction)). It was extracted from an older app and kept rather than deleted, so projects on those targets still have it.
+TextSearchKit gives a `UITextView` an in-app find bar on **iOS 15 and below**, where UIKit has no built-in one (the system find bar, [`UIFindInteraction`](https://developer.apple.com/documentation/uikit/uifindinteraction), arrived in iOS 16). On those versions it offers live match highlighting, a match counter, next and previous navigation, and keyboard shortcuts.
 
 ## Install
+
+**Requirements:** iOS 13+, Swift 5.9+, Xcode 15+.
 
 Swift Package Manager. In Xcode, **File ▸ Add Package Dependencies…** with:
 
 ```
 https://github.com/A-bv/TextSearchKit
+```
+
+or in `Package.swift`:
+
+```swift
+.package(url: "https://github.com/A-bv/TextSearchKit.git", from: "1.6.0")
 ```
 
 ## Usage
@@ -122,6 +130,17 @@ TextSearchKit has two parts, and no dependencies, no networking, and nothing sav
 - **The bar** (`TextSearchBar`) is a `UIStackView` that drives the engine. It keeps a weak reference to the text view, calls the engine to highlight and to move the active match, holds the match list and the current index, and reports the count through `resultsLabel` and the read-only state.
 
 The engine knows nothing about the bar, so the highlight functions can be used on their own. The text must not change while a search is open: the bar blocks the user's typing, but a change made in code is not tracked, so call `endSearch()` first.
+
+## Tests
+
+TextSearchKit is iOS-only, so run the suite on a simulator:
+
+```sh
+xcodebuild test -scheme TextSearchKit \
+  -destination 'platform=iOS Simulator,name=iPhone 16'
+```
+
+CI also compiles the library and tests in Swift 6 language mode, so the code stays clean under strict concurrency without raising the Swift 5.9 floor.
 
 ## License
 
