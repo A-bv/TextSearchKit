@@ -460,6 +460,27 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertEqual(toggle?.tintColor, .systemIndigo)
     }
 
+    func testSearchBar_endSearch_leavesAnotherFieldFocused() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 240))
+        let root = UIViewController()
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+
+        let other = UITextField()
+        root.view.addSubview(other)
+        let bar = TextSearchBar()
+        bar.attach(to: UITextView())
+        root.view.addSubview(bar)
+
+        bar.beginSearch()                 // bar is active
+        other.becomeFirstResponder()      // another field takes the keyboard
+        try XCTSkipUnless(other.isFirstResponder, "first responder unavailable in this test host")
+
+        bar.endSearch()                   // closing the bar must not steal it
+
+        XCTAssertTrue(other.isFirstResponder)
+    }
+
     func testSearchBar_endSearch_clearsHighlightAndKeepsText() {
         let (bar, tv, _) = startSearch(text: "cat cat", query: "cat")
         XCTAssertEqual(highlightCount(in: tv), 2)

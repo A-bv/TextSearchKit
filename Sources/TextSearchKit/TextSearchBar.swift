@@ -345,9 +345,9 @@ public final class TextSearchBar: UIStackView {
         animator.startAnimation()
 
         onActiveChange?(false)
-        // Dismisses the keyboard. This resigns first responder across the host's
-        // whole window, not only the search field.
-        window?.endEditing(true)
+        // Dismiss the keyboard by resigning only the bar's own field, so another
+        // first responder in the host's window keeps its keyboard.
+        searchField.resignFirstResponder()
     }
 
     // MARK: - Private
@@ -411,6 +411,6 @@ extension TextSearchBar: UISearchBarDelegate {
     }
 
     public func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
-        window?.endEditing(true)
+        searchField.resignFirstResponder()
     }
 }
