@@ -196,9 +196,11 @@ public final class TextSearchBar: UIStackView {
 
     // MARK: - API
 
-    /// Connect the bar to a text view. Call once, while no search is open; the bar
-    /// keeps a weak reference and drives that text view.
+    /// Connect the bar to a text view; the bar keeps a weak reference and drives it.
+    /// If a search is open on a previous text view, it is ended first, so that view
+    /// is left editable and unhighlighted.
     public func attach(to textView: UITextView) {
+        if isActive { endSearch() }
         self.textView = textView
     }
 

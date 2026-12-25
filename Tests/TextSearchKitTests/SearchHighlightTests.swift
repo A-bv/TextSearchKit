@@ -481,6 +481,21 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertTrue(other.isFirstResponder)
     }
 
+    func testSearchBar_attach_endsSearchOnThePreviousView() {
+        let bar = TextSearchBar()
+        let viewA = UITextView()
+        viewA.text = "cat cat"
+        bar.attach(to: viewA)
+        bar.search("cat")
+        XCTAssertFalse(viewA.isEditable)                 // locked while searching
+        XCTAssertGreaterThan(highlightCount(in: viewA), 0)
+
+        bar.attach(to: UITextView())                     // switching ends the search on A
+
+        XCTAssertTrue(viewA.isEditable)                  // restored
+        XCTAssertEqual(highlightCount(in: viewA), 0)     // and cleared
+    }
+
     func testSearchBar_endSearch_clearsHighlightAndKeepsText() {
         let (bar, tv, _) = startSearch(text: "cat cat", query: "cat")
         XCTAssertEqual(highlightCount(in: tv), 2)
