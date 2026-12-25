@@ -253,6 +253,49 @@ final class SearchHighlightTests: XCTestCase {
         XCTAssertEqual(foreground(on: .systemBlue), .black)
     }
 
+    func testHighlight_foregroundMeetsAAInBothStatesLightAndDark() {
+        for background in [UIColor.white, UIColor.black] {              // light and dark surfaces
+            for accent in [UIColor(white: 0.35, alpha: 1), UIColor.systemIndigo] {
+                let tv = UITextView()
+                tv.backgroundColor = background
+                tv.text = "cat cat"
+                let ranges = tv.highlight(
+                    query: "cat", color: accent,
+                    activeRange: NSRange(location: 0, length: 3) // first active, second inactive
+                )
+                XCTAssertEqual(ranges.count, 2)
+                for range in ranges {
+                    let fg = tv.attributedText.attribute(.foregroundColor, at: range.location, effectiveRange: nil) as? UIColor
+                    let bg = tv.attributedText.attribute(.backgroundColor, at: range.location, effectiveRange: nil) as? UIColor
+                    let shown = opaqueColor(bg!, over: background)
+                    XCTAssertGreaterThanOrEqual(
+                        contrastRatio(fg!, shown), 4.5,
+                        "low contrast on \(background) with \(accent)"
+                    )
+                }
+            }
+        }
+    }
+
+    private func contrastRatio(_ a: UIColor, _ b: UIColor) -> CGFloat {
+        func luminance(_ c: UIColor) -> CGFloat {
+            var r: CGFloat = 0, g: CGFloat = 0, bl: CGFloat = 0, al: CGFloat = 0
+            c.getRed(&r, green: &g, blue: &bl, alpha: &al)
+            func lin(_ x: CGFloat) -> CGFloat { x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+            return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bl)
+        }
+        let l1 = luminance(a), l2 = luminance(b)
+        return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+    }
+
+    private func opaqueColor(_ translucent: UIColor, over base: UIColor) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        translucent.getRed(&r, green: &g, blue: &b, alpha: &a)
+        var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+        base.getRed(&br, green: &bg, blue: &bb, alpha: &ba)
+        return UIColor(red: a * r + (1 - a) * br, green: a * g + (1 - a) * bg, blue: a * b + (1 - a) * bb, alpha: 1)
+    }
+
     // MARK: - TextSearchBar
 
     func testSearchBar_collapsed_pinsButtonToTrailingEdgeWithoutACallerSpacer() {

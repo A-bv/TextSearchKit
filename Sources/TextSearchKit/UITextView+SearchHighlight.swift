@@ -63,7 +63,6 @@ public extension UITextView {
         let ranges = UITextView.matchRanges(of: query, in: storage.string)
         guard !ranges.isEmpty else { return [] }
 
-        let textColor = color.readableForegroundColor
         storage.beginEditing()
         for range in ranges {
             // Back up the original styling before overwriting it, boxed so adjacent
@@ -77,7 +76,11 @@ public extension UITextView {
                 value: color.withAlphaComponent(isActive ? 1 : Constants.inactiveAlpha),
                 range: range
             )
-            storage.addAttribute(.foregroundColor, value: textColor, range: range)
+            storage.addAttribute(
+                .foregroundColor,
+                value: highlightForeground(for: color, isActive: isActive),
+                range: range
+            )
         }
         storage.endEditing()
         return ranges
@@ -117,8 +120,30 @@ extension UITextView {
                 value: color.withAlphaComponent(isActive ? 1 : Constants.inactiveAlpha),
                 range: range
             )
+            storage.addAttribute(
+                .foregroundColor,
+                value: highlightForeground(for: color, isActive: isActive),
+                range: range
+            )
         }
         storage.endEditing()
+    }
+
+    /// The text color (black or white) with the higher WCAG contrast against the
+    /// color a match actually shows: the accent at its active or inactive opacity,
+    /// composited over the text view's background (or the system background when it
+    /// has none), resolved for the current light or dark appearance.
+    fileprivate func highlightForeground(for accent: UIColor, isActive: Bool) -> UIColor {
+        let alpha = isActive ? 1 : Constants.inactiveAlpha
+        let base = (backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection)
+        let tint = accent.resolvedColor(with: traitCollection)
+        var tr: CGFloat = 0, tg: CGFloat = 0, tb: CGFloat = 0, ta: CGFloat = 0
+        var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+        guard tint.getRed(&tr, green: &tg, blue: &tb, alpha: &ta),
+              base.getRed(&br, green: &bg, blue: &bb, alpha: &ba) else { return .white }
+        func mix(_ x: CGFloat, _ y: CGFloat) -> CGFloat { alpha * x + (1 - alpha) * y }
+        let shown = UIColor(red: mix(tr, br), green: mix(tg, bg), blue: mix(tb, bb), alpha: 1)
+        return shown.readableForegroundColor
     }
 
     /// Restores every range we previously highlighted back to its original styling.
