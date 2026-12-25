@@ -3,6 +3,18 @@
 This project follows semantic versioning. Each version below has a matching tag
 and GitHub release.
 
+## Unreleased
+
+### Added
+- Show and announce "No matches" when a query finds nothing.
+- French localization; every interface string is translated.
+- Honor Reduce Motion: the open and close animation and the icon spin are skipped when it is on.
+
+### Fixed
+- Choose each match's text color from the color it actually shows, so active and inactive matches keep at least 4.5:1 contrast in light and dark.
+- Closing the bar dismisses only its own field, so another focused field keeps the keyboard.
+- Attaching the bar to a new text view ends the search on the previous one.
+
 ## 1.6.0
 
 ### Fixed
