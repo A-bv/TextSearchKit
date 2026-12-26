@@ -80,7 +80,7 @@ textView.matchPositions(for: "swift")
 textView.scrollToFirstMatch(of: "swift")
 ```
 
-Clear the highlight (an empty query) before you change the text: the Engine does not track edits made while matches are showing. `TextSearchBar` blocks the user's own typing during a search, so if you replace the text in code, call `endSearch()` first.
+Clear the highlight (an empty query) before you change the text: the Engine does not track edits made while matches are showing. If you replace the text in code, call `endSearch()` first.
 
 ## Customization
 
