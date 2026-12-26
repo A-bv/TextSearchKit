@@ -1,43 +1,32 @@
 name: CI
 
 on:
-  pull_request:
   push:
     branches: [main]
+    paths-ignore: ['*.md', 'docs/**', LICENSE]
+  pull_request:
+    paths-ignore: ['*.md', 'docs/**', LICENSE]
+  workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces the run still going.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
-    # Intel, because GitHub often has no Apple silicon Mac free and cancels
-    # the run after 15 minutes.
+    name: Build and test
+    # Intel, because GitHub often has no Apple silicon Mac free.
     runs-on: macos-15-intel
     timeout-minutes: 20
-
     steps:
-      - uses: actions/checkout@v5
-
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app
-
-      - name: Pick a simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available --json \
-            | python3 -c "import sys, json; ds=json.load(sys.stdin)['devices']; \
-              cands=[d for rt in sorted(ds) if 'iOS' in rt for d in ds[rt] if d.get('isAvailable') and 'iPhone' in d['name']]; \
-              print(cands[-1]['udid'] if cands else '')")
-          if [ -z "$UDID" ]; then echo "No iOS simulator available" >&2; exit 1; fi
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-
-      - name: Test
-        run: xcodebuild test -scheme TextSearchKit -destination "id=${{ steps.sim.outputs.udid }}"
-
-      # The package ships a Swift 5.9 floor (broad consumer compatibility), but the
-      # code is written to be clean under Swift 6's strict concurrency checking.
-      # This compiles the library and tests in Swift 6 language mode so any future
-      # concurrency regression fails here as a hard error — without raising the floor.
-      - name: Compile under Swift 6 language mode
-        run: xcodebuild build-for-testing -scheme TextSearchKit -destination "id=${{ steps.sim.outputs.udid }}" SWIFT_VERSION=6
+      - uses: actions/checkout@v7
+      # On a cold machine, xcodebuild finds no simulator until they are listed.
+      - run: xcrun simctl list devices available
+      - run: xcodebuild test -scheme TextSearchKit -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
+      # The package supports Swift 5.9, but its code must stay clean under Swift 6.
+      - name: Compile in Swift 6 mode
+        run: xcodebuild build-for-testing -scheme TextSearchKit -destination 'platform=iOS Simulator,name=iPhone 16 Pro' SWIFT_VERSION=6
