@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      # On a cold machine, xcodebuild finds no simulator until they are listed.
+      - run: xcrun simctl list devices available
       - run: xcodebuild test -scheme TextSearchKit -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
       # The package supports Swift 5.9, but its code must stay clean under Swift 6.
       - name: Compile in Swift 6 mode
