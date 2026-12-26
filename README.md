@@ -71,7 +71,7 @@ override var keyCommands: [UIKeyCommand]? { searchBar.searchKeyCommands }
 
 ### Highlight without the bar
 
-The Engine is a `UITextView` extension you can use on its own:
+Use the Engine on its own, without the bar:
 
 ```swift
 textView.highlight(query: "swift")     // highlight every match, returns the ranges
