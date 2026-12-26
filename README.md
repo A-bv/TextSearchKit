@@ -16,7 +16,7 @@ TextSearchKit gives a `UITextView` an in-app find bar on **iOS 15 and below**, w
 
 ## Install
 
-Swift Package Manager. In Xcode, **File ▸ Add Package Dependencies…** with:
+In Xcode, **File ▸ Add Package Dependencies…** and paste:
 
 ```
 https://github.com/A-bv/TextSearchKit
@@ -57,7 +57,7 @@ Tap the magnifying-glass button to expand the search bar, search for any word, n
 
 ### Keyboard shortcuts
 
-`searchKeyCommands` provides `Cmd+F` / `Cmd+G` / `Cmd+Shift+G`. They act through the responder chain, so the view controller that shows the text view returns them and forwards each action to the bar:
+The shortcuts in `searchKeyCommands` act through the responder chain, so the view controller that shows the text view returns them and forwards each action to the bar:
 
 ```swift
 override var keyCommands: [UIKeyCommand]? { searchBar.searchKeyCommands }
@@ -136,14 +136,11 @@ Design choices:
 
 ## Tests
 
-TextSearchKit is iOS-only, so run the suite on a simulator:
-
 ```sh
-xcodebuild test -scheme TextSearchKit \
-  -destination 'platform=iOS Simulator,name=iPhone 16'
+xcodebuild test -scheme TextSearchKit -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-The tests cover matching, highlighting and its contrast, and the bar's state and key command set; delivery of the key commands through the responder chain is not tested.
+The tests cover matching, highlighting and its contrast, and the bar's state and key command set. The delivery of the key commands through the responder chain is not tested.
 
 ## License
 
