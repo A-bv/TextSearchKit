@@ -124,13 +124,13 @@ The library has no app, no storage, no networking and no dependencies. The code 
 Design choices:
 
 - **One direction:** the Bar calls the Engine and the Engine never calls the Bar, so the Engine [works without the Bar](#highlight-without-the-bar).
-- **Matching:** one regular expression finds every match. The query is escaped first, so a character such as `.` is searched as text.
+- **Matching:** one regular expression finds every match.
 - **Highlight:** the Engine adds color attributes to the matched ranges and changes no character.
 - **Restoring:** each matched range stores its original attributes, so removing the highlight puts them back.
 - **Current match:** the accent color is at full strength on the current match and dimmed on the others.
 - **Text color:** a match's text is black or white, whichever contrasts more with its highlight. The contrast is measured on the highlight as it shows over the text view's background.
 - **Local state:** the Bar keeps the ranges the Engine returns and the current match, so the counter and the highlight come from the same search.
-- **Stepping:** moving to the next or previous match recolors the matches without a new search.
+- **Stepping:** moving to the next or previous match recolors the matches without a new search, unless the text has changed.
 - **Weak reference:** the Bar's reference to the text view is weak, so the Bar does not keep the text view in memory.
 - **Concurrency:** the Bar and the Engine run on the main thread (`@MainActor`), except the matching, which reads no view and can run on any thread (`nonisolated`).
 
