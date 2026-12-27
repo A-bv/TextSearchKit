@@ -402,4 +402,42 @@ final class TextSearchBarTests: SearchKitTestCase {
         let darkBG = UIColor.systemBackground.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
         XCTAssertGreaterThanOrEqual(contrastRatio(darkHint, darkBG), 4.5, "hint too faint in dark mode")
     }
+
+    func testSearchBar_keyCommands_driveAConformingViewController() throws {
+        let vc = KeyCommandHostViewController()
+        let textView = UITextView()
+        textView.text = "show show show"
+        vc.bar.attach(to: textView)
+
+        // The controller exposes the three commands and implements their actions, so
+        // Cmd+F / Cmd+G / Cmd+Shift+G resolve through the responder chain.
+        let commands = try XCTUnwrap(vc.keyCommands)
+        XCTAssertEqual(commands.count, 3)
+        for command in commands {
+            XCTAssertTrue(vc.responds(to: command.action), "no action for \(command.input ?? "?")")
+        }
+
+        // And the forwarding actually drives the bar.
+        vc.beginSearch()
+        XCTAssertTrue(vc.bar.isSearching)
+        vc.bar.search("show")
+        XCTAssertEqual(vc.bar.currentMatchNumber, 1)
+        vc.nextMatch()
+        XCTAssertEqual(vc.bar.currentMatchNumber, 2)
+        vc.previousMatch()
+        XCTAssertEqual(vc.bar.currentMatchNumber, 1)
+        vc.previousMatch()
+        XCTAssertEqual(vc.bar.currentMatchNumber, 3) // wraps to the last match
+    }
+}
+
+/// A minimal host wiring the bar into the responder chain the way the docs show, so a
+/// test can drive the key commands through a real view controller.
+@MainActor
+private final class KeyCommandHostViewController: UIViewController {
+    let bar = TextSearchBar()
+    override var keyCommands: [UIKeyCommand]? { bar.searchKeyCommands }
+    @objc func beginSearch() { bar.beginSearch() }
+    @objc func nextMatch() { bar.nextMatch() }
+    @objc func previousMatch() { bar.previousMatch() }
 }
