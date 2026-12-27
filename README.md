@@ -104,9 +104,7 @@ The accent color tints the buttons and the highlight.
 
 **Grade: 2/3.** Every WCAG 2.1 AA criterion reviewed on December 27, 2026, four still open.
 
-- **Works:** matches are easy to read, and a search can be opened and typed with a keyboard.
-- **To fix:** with very large text, the search field shows only a few letters. VoiceOver does not say which words match, and a keyboard may not reach the Next and Close buttons.
-- **Limits:** iOS draws the field's hint too pale in light mode. In version 1.6.0, only a stronger shade marks the current match; the next version also underlines it.
+**To reach 3/3:** keep the search field readable with very large text, make its hint darker, let VoiceOver say which words match, let a keyboard reach every button, then listen to it with VoiceOver.
 
 ## Localization
 
