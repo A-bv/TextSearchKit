@@ -71,16 +71,7 @@ public extension UITextView {
             storage.addAttribute(.searchHighlight, value: backup, range: range)
 
             let isActive = activeRange.map { NSEqualRanges($0, range) } ?? false
-            storage.addAttribute(
-                .backgroundColor,
-                value: color.withAlphaComponent(isActive ? 1 : Constants.inactiveAlpha),
-                range: range
-            )
-            storage.addAttribute(
-                .foregroundColor,
-                value: highlightForeground(for: color, isActive: isActive),
-                range: range
-            )
+            styleMatch(range, isActive: isActive, color: color, in: storage)
         }
         storage.endEditing()
         return ranges
@@ -115,18 +106,22 @@ extension UITextView {
         storage.beginEditing()
         for range in ranges where NSMaxRange(range) <= length {
             let isActive = NSEqualRanges(range, activeRange)
-            storage.addAttribute(
-                .backgroundColor,
-                value: color.withAlphaComponent(isActive ? 1 : Constants.inactiveAlpha),
-                range: range
-            )
-            storage.addAttribute(
-                .foregroundColor,
-                value: highlightForeground(for: color, isActive: isActive),
-                range: range
-            )
+            styleMatch(range, isActive: isActive, color: color, in: storage)
         }
         storage.endEditing()
+    }
+
+    /// Styles one match range as current or not: its background at the right opacity,
+    /// a readable text color, and (on the current match only) a thick underline, a
+    /// non-color cue so the current match is told apart without relying on shade alone.
+    fileprivate func styleMatch(_ range: NSRange, isActive: Bool, color: UIColor, in storage: NSTextStorage) {
+        storage.addAttribute(.backgroundColor, value: color.withAlphaComponent(isActive ? 1 : Constants.inactiveAlpha), range: range)
+        storage.addAttribute(.foregroundColor, value: highlightForeground(for: color, isActive: isActive), range: range)
+        if isActive {
+            storage.addAttribute(.underlineStyle, value: NSUnderlineStyle.thick.rawValue, range: range)
+        } else {
+            storage.removeAttribute(.underlineStyle, range: range)
+        }
     }
 
     /// The text color (black or white) with the higher WCAG contrast against the
@@ -195,6 +190,7 @@ extension UITextView {
                 storage.removeAttribute(.searchHighlight, range: tail)
                 storage.removeAttribute(.backgroundColor, range: tail)
                 storage.removeAttribute(.foregroundColor, range: tail)
+                storage.removeAttribute(.underlineStyle, range: tail)
             }
         }
         storage.endEditing()
