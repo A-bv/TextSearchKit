@@ -386,4 +386,20 @@ final class TextSearchBarTests: SearchKitTestCase {
         XCTAssertEqual(prev?.isEnabled, false)
         XCTAssertEqual(next?.isEnabled, false)
     }
+
+    // MARK: - Accessibility and robustness
+
+    func testSearchBar_placeholderHint_meetsAAContrast() throws {
+        let field = try XCTUnwrap(TextSearchBar().arrangedSubviews[1] as? UISearchBar)
+        let hint = try XCTUnwrap(
+            field.searchTextField.attributedPlaceholder?
+                .attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor
+        )
+        // The stock placeholder gray measured 3.2:1; the hint must clear 4.5:1 AA in both appearances.
+        let light = hint.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        XCTAssertGreaterThanOrEqual(contrastRatio(light, .white), 4.5, "hint too faint in light mode")
+        let darkHint = hint.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        let darkBG = UIColor.systemBackground.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        XCTAssertGreaterThanOrEqual(contrastRatio(darkHint, darkBG), 4.5, "hint too faint in dark mode")
+    }
 }

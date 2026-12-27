@@ -88,6 +88,18 @@ public final class TextSearchBar: UIStackView {
         bar.keyboardType = configuration.keyboardType
         bar.smartDashesType = .no
         bar.smartQuotesType = .no
+        // The stock placeholder gray is about 3.2:1 on white, below the 4.5:1 WCAG AA
+        // text minimum. Draw the hint in a darker gray (lighter in dark mode) that
+        // clears 4.5:1 against the field in both appearances.
+        let hintColor = UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(white: 0.70, alpha: 1)
+                : UIColor(white: 0.40, alpha: 1)
+        }
+        bar.searchTextField.attributedPlaceholder = NSAttributedString(
+            string: configuration.placeholder,
+            attributes: [.foregroundColor: hintColor]
+        )
         bar.translatesAutoresizingMaskIntoConstraints = false
         return bar
     }()
