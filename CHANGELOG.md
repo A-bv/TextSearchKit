@@ -3,6 +3,11 @@
 This project follows semantic versioning. Each version below has a matching tag
 and GitHub release.
 
+## 1.6.1 - 2026-12-27
+
+### Fixed
+- Underline the current match, so it stands out without relying on color.
+
 ## 1.6.0 - 2026-12-27
 
 ### Added
