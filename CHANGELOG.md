@@ -3,6 +3,12 @@
 This project follows semantic versioning. Each version below has a matching tag
 and GitHub release.
 
+## 1.6.2 - 2026-12-27
+
+### Fixed
+- Darken the search field's placeholder so the hint stays readable (at least 4.5:1) in light and dark.
+- Keep the right toggle icon when the bar is opened and closed within the icon's animation.
+
 ## 1.6.1 - 2026-12-27
 
 ### Fixed
