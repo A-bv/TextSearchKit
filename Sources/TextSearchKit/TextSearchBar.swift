@@ -148,6 +148,12 @@ public final class TextSearchBar: UIStackView {
 
     private weak var textView: UITextView?
     private var isActive = false
+    /// The SF Symbol currently shown on the toggle button. Internal so a test can
+    /// confirm that a fast open/close settles on the right icon.
+    private(set) var toggleSymbolName = "magnifyingglass"
+    /// Bumped on each `morphIcon` call so a superseded animation's completion knows
+    /// not to apply its now-stale icon.
+    private var morphGeneration = 0
     /// The text view's `isEditable` before search began, so closing search restores
     /// it instead of unconditionally re-enabling editing on a read-only text view.
     private var wasEditable = true
@@ -413,10 +419,13 @@ public final class TextSearchBar: UIStackView {
     /// Spins the icon down to nothing, swaps the symbol, then springs back in.
     /// With Reduce Motion on, the symbol is swapped with no rotation or spring.
     private func morphIcon(to systemName: String) {
+        morphGeneration += 1
+        let generation = morphGeneration
         guard !UIAccessibility.isReduceMotionEnabled else {
             toggleButton.transform = .identity
             toggleButton.alpha = 1
             toggleButton.setImage(Self.symbolImage(systemName), for: .normal)
+            toggleSymbolName = systemName
             return
         }
         UIView.animate(withDuration: Constants.iconOutDuration, delay: 0, options: .curveEaseIn) {
@@ -424,7 +433,11 @@ public final class TextSearchBar: UIStackView {
                 .rotated(by: Constants.iconRotation)
             self.toggleButton.alpha = 0
         } completion: { _ in
+            // A newer morph superseded this one, so applying its icon would show the
+            // wrong symbol after a fast open/close; leave the latest morph in charge.
+            guard generation == self.morphGeneration else { return }
             self.toggleButton.setImage(Self.symbolImage(systemName), for: .normal)
+            self.toggleSymbolName = systemName
             self.toggleButton.transform = CGAffineTransform(scaleX: 0.01, y: 0.01)
                 .rotated(by: -Constants.iconRotation)
             self.toggleButton.alpha = 1

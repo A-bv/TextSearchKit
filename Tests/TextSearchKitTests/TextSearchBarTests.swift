@@ -403,6 +403,20 @@ final class TextSearchBarTests: SearchKitTestCase {
         XCTAssertGreaterThanOrEqual(contrastRatio(darkHint, darkBG), 4.5, "hint too faint in dark mode")
     }
 
+    func testSearchBar_toggleIcon_survivesAFastOpenThenClose() {
+        let bar = TextSearchBar()
+        bar.attach(to: UITextView())
+        bar.beginSearch() // starts the morph to the close icon
+        bar.endSearch()   // reverses within the 0.14s out-animation
+
+        // Let both icon animations finish; the shown icon must settle on the search glass.
+        let settled = expectation(description: "icon settled")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { settled.fulfill() }
+        wait(for: [settled], timeout: 2)
+        XCTAssertFalse(bar.isSearching)
+        XCTAssertEqual(bar.toggleSymbolName, "magnifyingglass")
+    }
+
     func testSearchBar_keyCommands_driveAConformingViewController() throws {
         let vc = KeyCommandHostViewController()
         let textView = UITextView()
