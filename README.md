@@ -102,11 +102,11 @@ The accent color tints the buttons and the highlight.
 
 ## Accessibility
 
-**Grade: 1/3.** Some checks done, no full WCAG 2.1 AA review.
+**Grade: 2/3.** Every WCAG 2.1 AA criterion reviewed on December 27, 2026, four still open.
 
-- **Works:** VoiceOver announces the position of each match, controls grow with the text size, matches have enough contrast, and the animations follow Reduce Motion.
-- **Up to your app:** the contrast of your accent color.
-- **Not checked:** VoiceOver on a phone, and the contrast of the icons and the placeholder.
+- **Works:** matches are easy to read, and a search can be opened and typed with a keyboard.
+- **To fix:** with very large text, the search field shows only a few letters. VoiceOver does not say which words match, and a keyboard may not reach the Next and Close buttons.
+- **Limits:** iOS draws the field's hint too pale in light mode. In version 1.6.0, only a stronger shade marks the current match; the next version also underlines it.
 
 ## Localization
 
