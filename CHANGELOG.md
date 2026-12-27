@@ -3,28 +3,22 @@
 This project follows semantic versioning. Each version below has a matching tag
 and GitHub release.
 
-## Unreleased
+## 1.6.0 - 2026-12-27
 
 ### Added
 - Show and announce "No matches" when a query finds nothing.
 - French localization; every interface string is translated.
 - Honor Reduce Motion: the open and close animation and the icon spin are skipped when it is on.
-
-### Fixed
-- Choose each match's text color from the color it actually shows, so active and inactive matches keep at least 4.5:1 contrast in light and dark.
-- Closing the bar dismisses only its own field, so another focused field keeps the keyboard.
-- Attaching the bar to a new text view ends the search on the previous one.
-
-## 1.6.0
+- `isSearching`, `matchCount`, and `currentMatchNumber` expose the current search state without reaching into the bar.
 
 ### Fixed
 - Clearing a highlight no longer deletes text when two matches touch, and no longer crashes when the text was edited inside a match while highlighted; the engine restores attributes in place instead of rewriting characters.
 - Stepping after the text changed during a search no longer crashes or paints stale highlights; the bar re-runs the search when the text changed, including a same-length replacement.
+- Choose each match's text color from the color it actually shows, so active and inactive matches keep at least 4.5:1 contrast in light and dark.
+- Closing the bar dismisses only its own field, so another focused field keeps the keyboard.
+- Attaching the bar to a new text view ends the search on the previous one.
 - The documented `Cmd+F` shortcut now works: the README shows the view controller forwarding the actions to the bar.
 - Highlighted text can be archived again (`NSSecureCoding`).
-
-### Added
-- `isSearching`, `matchCount`, and `currentMatchNumber` expose the current search state without reaching into the bar.
 
 ### Changed
 - README corrected: dropped the false localization and formatting claims, and documented clearing before an edit, accent and form sensitivity, and the full control API.
