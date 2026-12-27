@@ -8,7 +8,7 @@
 ![SPM](https://img.shields.io/badge/SPM-compatible-success)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
-TextSearchKit gives a `UITextView` an in-app find bar on **iOS 15 and below**, where UIKit has no built-in one (the system find bar, [`UIFindInteraction`](https://developer.apple.com/documentation/uikit/uifindinteraction), arrived in iOS 16).
+For apps that still support iOS 15 or earlier. Since iOS 16, UIKit has [its own find bar](https://developer.apple.com/documentation/uikit/uifindinteraction).
 
 <p align="center">
   <img src=".github/demo.gif" alt="Typing a query and stepping through highlighted matches" width="380">
@@ -24,7 +24,7 @@ https://github.com/A-bv/TextSearchKit
 
 ## Usage
 
-Attach the bar to your text view and place it, with its results label, in your layout. The bar, text view, and results label are ordinary views, so arrange them however your screen needs (the demo above puts the bar below the text).
+Attach the bar to your text view, then place the bar and its results label in your layout:
 
 ```swift
 import UIKit
@@ -53,11 +53,21 @@ final class ViewController: UIViewController {
 }
 ```
 
-Tap the magnifying-glass button to expand the search bar, search for any word, navigate matches with the arrows, then collapse it back to the button. You can also drive it in code: `search("term")` opens the bar (showing the keyboard) and runs a query, `beginSearch()` / `endSearch()` open and close the bar, `nextMatch()` / `previousMatch()` step through matches and wrap around, and `onActiveChange` fires when search opens or closes. `isSearching`, `matchCount`, and `currentMatchNumber` report the current state.
+The user taps the magnifying glass to open the bar. You can also drive it in code:
+
+```swift
+searchBar.search("term")       // opens the bar and searches
+searchBar.nextMatch()          // after the last match, goes back to the first
+searchBar.previousMatch()
+searchBar.endSearch()          // closes the bar and clears the highlight
+
+searchBar.onActiveChange = { isOpen in print(isOpen) }
+print(searchBar.currentMatchNumber ?? 0, searchBar.matchCount)   // e.g. 2 5
+```
 
 ### Keyboard shortcuts
 
-The shortcuts in `searchKeyCommands` act through the responder chain, so the view controller that shows the text view returns them and forwards each action to the bar:
+`Cmd+F` opens the search, `Cmd+G` and `Cmd+Shift+G` step through the matches. Add them to your view controller:
 
 ```swift
 override var keyCommands: [UIKeyCommand]? { searchBar.searchKeyCommands }
@@ -67,11 +77,7 @@ override var keyCommands: [UIKeyCommand]? { searchBar.searchKeyCommands }
 @objc func previousMatch() { searchBar.previousMatch() }
 ```
 
-`Cmd+F` opens search, `Cmd+G` and `Cmd+Shift+G` step forward and back.
-
 ### Highlight without the bar
-
-Use the Engine on its own, without the bar:
 
 ```swift
 textView.highlight(query: "swift")     // highlight every match, returns the ranges
@@ -80,7 +86,7 @@ textView.matchPositions(for: "swift")
 textView.scrollToFirstMatch(of: "swift")
 ```
 
-Clear the highlight (an empty query) before you change the text: the Engine does not track edits made while matches are showing. If you replace the text in code, call `endSearch()` first.
+Clear the highlight before you change the text. With the bar, call `endSearch()` first.
 
 ## Customization
 
@@ -96,9 +102,9 @@ The accent color tints the buttons and the highlight.
 
 ## Behavior
 
-- Matching is literal and case-insensitive, but accent- and form-sensitive: `é` does not match `e`, and a differently composed `é` may not match. Matches never overlap, and a whitespace-only query highlights nothing.
-- Fonts, links, and other attributes are preserved; a match's text and background colors are replaced while it is highlighted, then restored when the search clears.
-- Editing pauses during a search and is restored on close, so a read-only text view stays read-only.
+- **Matching:** ignores upper and lower case, but not accents: `e` does not find `é`.
+- **Highlight:** colors every match and underlines the current one, then restores the original style when the search ends.
+- **Editing:** pauses during a search.
 
 ## Accessibility
 
@@ -108,29 +114,14 @@ The accent color tints the buttons and the highlight.
 
 ## Localization
 
-The placeholder is configurable through `Configuration`. The other UI strings (button labels, the counter, key-command titles) ship in English and French from the package's own bundle. iOS shows French only when the host app itself supports French, or sets `CFBundleAllowMixedLocalizations`.
+In English and French. iOS shows French only if your app supports French, or sets `CFBundleAllowMixedLocalizations`.
 
 ## Architecture
 
-The library has no app, no storage, no networking and no dependencies. The code has two public parts:
+The code has two parts:
 
-- **Engine** finds the matches in the text view and colors them.
-  - e.g. `highlight(query:color:activeRange:)`, in an extension of `UITextView`.
-- **Bar** shows the search field and its buttons, and asks the Engine to highlight at each change in the field.
-  - e.g. `TextSearchBar`, a `UIStackView` subclass, which shows "2 of 5" in `resultsLabel`.
-
-Design choices:
-
-- **One direction:** the Bar calls the Engine and the Engine never calls the Bar, so the Engine [works without the Bar](#highlight-without-the-bar).
-- **Matching:** one regular expression finds every match.
-- **Highlight:** the Engine adds color attributes to the matched ranges and changes no character.
-- **Restoring:** each matched range stores its original attributes, so removing the highlight puts them back.
-- **Current match:** the accent color is at full strength on the current match and dimmed on the others.
-- **Text color:** a match's text is black or white, whichever contrasts more with its highlight. The contrast is measured on the highlight as it shows over the text view's background.
-- **Local state:** the Bar keeps the ranges the Engine returns and the current match, so the counter and the highlight come from the same search.
-- **Stepping:** moving to the next or previous match recolors the matches without a new search, unless the text has changed.
-- **Weak reference:** the Bar's reference to the text view is weak, so the Bar does not keep the text view in memory.
-- **Concurrency:** the Bar and the Engine run on the main thread (`@MainActor`), except the matching, which reads no view and can run on any thread (`nonisolated`).
+- **Engine:** finds the matches and colors them. It works without the bar.
+- **Bar:** shows the search field and its buttons, and asks the Engine for the matches as the user types.
 
 ## Tests
 
@@ -138,7 +129,7 @@ Design choices:
 xcodebuild test -scheme TextSearchKit -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-The tests cover matching, highlighting and its contrast, and the bar's state and key command set. The delivery of the key commands through the responder chain is not tested.
+The tests cover the matching, the highlight and its contrast, and the bar. They don't press the keyboard shortcuts.
 
 ## License
 
