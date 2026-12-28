@@ -211,6 +211,17 @@ public final class TextSearchBar: UIStackView {
             nextButton.widthAnchor.constraint(greaterThanOrEqualToConstant: side),
             nextButton.heightAnchor.constraint(greaterThanOrEqualToConstant: side),
         ])
+
+        // The control glyphs track Dynamic Type, but past a point the three buttons
+        // grow enough to squeeze the search field until the typed text is clipped to a
+        // couple of letters. Cap their size so the field keeps room for what the user
+        // types; the text in the text view itself still scales without limit.
+        // (maximumContentSizeCategory is iOS 15+.)
+        if #available(iOS 15.0, *) {
+            [toggleButton, prevButton, nextButton].forEach {
+                $0.maximumContentSizeCategory = .accessibilityMedium
+            }
+        }
     }
 
     public required init(coder: NSCoder) {

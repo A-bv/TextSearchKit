@@ -443,6 +443,17 @@ final class TextSearchBarTests: SearchKitTestCase {
         vc.previousMatch()
         XCTAssertEqual(vc.bar.currentMatchNumber, 3) // wraps to the last match
     }
+
+    func testSearchBar_buttons_capContentSizeToProtectTheField() throws {
+        guard #available(iOS 15.0, *) else { throw XCTSkip("maximumContentSizeCategory needs iOS 15") }
+        let bar = TextSearchBar()
+        // prev, next and toggle are arranged subviews 2, 3 and 4; capping their growth
+        // keeps the field readable at the largest text sizes.
+        for index in 2...4 {
+            let button = try XCTUnwrap(bar.arrangedSubviews[index] as? UIButton)
+            XCTAssertEqual(button.maximumContentSizeCategory, .accessibilityMedium)
+        }
+    }
 }
 
 /// A minimal host wiring the bar into the responder chain the way the docs show, so a
