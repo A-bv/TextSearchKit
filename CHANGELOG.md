@@ -3,6 +3,11 @@
 This project follows semantic versioning. Each version below has a matching tag
 and GitHub release.
 
+## 1.6.3 - 2026-12-28
+
+### Fixed
+- Keep the typed word readable in the search field at the largest text sizes: the buttons beside it stop growing past a point.
+
 ## 1.6.2 - 2026-12-27
 
 ### Fixed
