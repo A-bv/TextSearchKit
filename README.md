@@ -123,6 +123,8 @@ The code has two parts:
 - **Engine:** finds the matches and colors them. It works without the bar.
 - **Bar:** shows the search field and its buttons, and asks the Engine for the matches as the user types.
 
+The Engine never changes the text itself: before coloring a match, it saves the match's own style, so nothing is lost.
+
 ## Tests
 
 ```sh
