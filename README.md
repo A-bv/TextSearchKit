@@ -108,9 +108,9 @@ The accent color tints the buttons and the highlight.
 
 ## Accessibility
 
-**Grade: 2/3.** Every WCAG 2.1 AA criterion reviewed on December 27, 2026, three still open.
+**Grade: 2/3.** Every WCAG 2.1 AA criterion reviewed on December 28, 2026, one still open.
 
-**To reach 3/3:** keep the search field readable with very large text, let VoiceOver say which words match, let a keyboard reach every button, then listen to it with VoiceOver.
+**To reach 3/3:** let VoiceOver say which words match, then listen to it with VoiceOver.
 
 ## Localization
 
