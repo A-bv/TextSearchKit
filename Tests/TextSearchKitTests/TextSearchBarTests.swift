@@ -620,6 +620,52 @@ final class TextSearchBarTests: SearchKitTestCase {
         XCTAssertNil(bar.lastAnnouncement)
         XCTAssertNil(bar.resultsLabel.accessibilityAttributedLabel)
     }
+
+    // MARK: - Reaching the controls: a "Search" heading for the rotor
+
+    func testAccessibility_whileSearching_leadsWithASearchHeadingThenTheControls() {
+        let bar = TextSearchBar()
+        bar.attach(to: UITextView())
+        bar.beginSearch()
+        let elements = bar.accessibilityElements
+        XCTAssertEqual(elements?.count, 5)
+        let heading = elements?.first as? UIAccessibilityElement
+        XCTAssertTrue(heading?.accessibilityTraits.contains(.header) ?? false)
+        XCTAssertEqual(heading?.accessibilityLabel, localized("search.open"))
+        // The field and the previous, next and close controls follow in reading order.
+        XCTAssertIdentical(elements?[1] as AnyObject, bar.arrangedSubviews[1]) // search field
+        XCTAssertIdentical(elements?[2] as AnyObject, bar.arrangedSubviews[2]) // previous
+        XCTAssertIdentical(elements?[3] as AnyObject, bar.arrangedSubviews[3]) // next
+        XCTAssertIdentical(elements?[4] as AnyObject, bar.arrangedSubviews[4]) // close
+    }
+
+    func testAccessibility_whenCollapsed_exposesNoSearchHeading() {
+        let bar = TextSearchBar()
+        bar.attach(to: UITextView())
+        // Collapsed: default traversal, so no custom elements and no heading.
+        XCTAssertNil(bar.accessibilityElements)
+    }
+
+    func testAccessibility_endingTheSearch_dropsTheSearchHeading() {
+        let bar = TextSearchBar()
+        bar.attach(to: UITextView())
+        bar.beginSearch()
+        XCTAssertNotNil(bar.accessibilityElements)
+        bar.endSearch()
+        XCTAssertNil(bar.accessibilityElements)
+    }
+
+    func testAccessibility_collapsed_keepsAnAppSetElementListButSearchingOverridesIt() {
+        let bar = TextSearchBar()
+        bar.attach(to: UITextView())
+        let custom = [UIAccessibilityElement(accessibilityContainer: bar)]
+        bar.accessibilityElements = custom
+        // Collapsed: a host that manages the bar's elements itself is honored.
+        XCTAssertEqual(bar.accessibilityElements?.count, 1)
+        bar.beginSearch()
+        // Searching: the bar owns its order (heading plus the four controls).
+        XCTAssertEqual(bar.accessibilityElements?.count, 5)
+    }
 }
 
 /// A minimal host wiring the bar into the responder chain the way the docs show, so a

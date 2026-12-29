@@ -170,6 +170,14 @@ public final class TextSearchBar: UIStackView {
     /// VoiceOver user would hear. `nil` until the first announcement and after the
     /// search ends.
     private(set) var lastAnnouncement: NSAttributedString?
+    /// A VoiceOver-only landmark, exposed only while a search is open, so the Headings
+    /// rotor can reach the bar and its controls from anywhere on the screen. It has no
+    /// visual form and does not change the layout or the public API.
+    private lazy var headingElement: UIAccessibilityElement = {
+        let element = UIAccessibilityElement(accessibilityContainer: self)
+        element.accessibilityTraits = .header
+        return element
+    }()
 
     /// Fired when search mode starts (`true`) or ends (`false`).
     public var onActiveChange: ((Bool) -> Void)?
@@ -427,6 +435,21 @@ public final class TextSearchBar: UIStackView {
 
     @objc private func handleToggle() {
         if isActive { endSearch() } else { beginSearch() }
+    }
+
+    /// While searching, lead with a "Search" heading so VoiceOver's Headings rotor can
+    /// jump to the bar, then the field and the previous, next and close controls follow
+    /// in reading order. Collapsed, this defers to whatever the app set (or the default
+    /// traversal), so a host that manages the bar's elements itself is not overridden.
+    public override var accessibilityElements: [Any]? {
+        get {
+            guard isActive else { return super.accessibilityElements }
+            headingElement.accessibilityLabel = localized("search.open")
+            headingElement.accessibilityFrameInContainerSpace =
+                CGRect(x: 0, y: 0, width: 1, height: max(bounds.height, 1))
+            return [headingElement, searchField, prevButton, nextButton, toggleButton]
+        }
+        set { super.accessibilityElements = newValue }
     }
 
     private func updateResultsLabel(announceFull: Bool) {
