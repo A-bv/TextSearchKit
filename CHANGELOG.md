@@ -3,6 +3,11 @@
 This project follows semantic versioning. Each version below has a matching tag
 and GitHub release.
 
+## 1.8.0 - 2026-12-29
+
+### Added
+- A "Search" heading on the bar, so VoiceOver's Headings rotor can jump to the open search bar and its controls from anywhere on the screen.
+
 ## 1.7.0 - 2026-12-29
 
 ### Added
