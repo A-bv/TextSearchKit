@@ -110,9 +110,9 @@ The accent color tints the buttons and the highlight.
 
 ## Accessibility
 
-**Grade: 2/3.** Every WCAG 2.1 AA criterion reviewed on December 28, 2026, one still open.
+**Grade: 2/3.** Every WCAG 2.1 AA criterion reviewed on December 29, 2026, with no known problem left.
 
-**To reach 3/3:** let VoiceOver say which words match, then listen to it with VoiceOver.
+**To reach 3/3:** listen to it with VoiceOver.
 
 ## Localization
 
