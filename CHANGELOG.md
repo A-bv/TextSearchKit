@@ -3,6 +3,11 @@
 This project follows semantic versioning. Each version below has a matching tag
 and GitHub release.
 
+## 1.7.0 - 2026-12-29
+
+### Added
+- VoiceOver now reads the matched word and a few words around it as you move between matches, so you can tell which word was found and where.
+
 ## 1.6.3 - 2026-12-28
 
 ### Fixed
