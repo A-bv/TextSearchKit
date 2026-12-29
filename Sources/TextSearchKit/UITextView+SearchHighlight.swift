@@ -97,16 +97,20 @@ public extension UITextView {
 @MainActor
 extension UITextView {
 
-    /// Re-draws which match is emphasized without recomputing matches or rebuilding
-    /// the document. Cheap enough to call on every next/previous step.
-    func updateActiveMatch(to activeRange: NSRange, among ranges: [NSRange], color: UIColor) {
-        guard !ranges.isEmpty else { return }
+    /// Moves the current-match emphasis from `previous` to `activeRange`, restyling
+    /// only those two ranges rather than every match, so a next/previous step stays
+    /// cheap in a long document. `previous` is nil for the first match of a fresh
+    /// search, when every match was just drawn inactive and only the new one needs
+    /// emphasizing.
+    func updateActiveMatch(from previous: NSRange?, to activeRange: NSRange, color: UIColor) {
         let storage = textStorage
         let length = storage.length
         storage.beginEditing()
-        for range in ranges where NSMaxRange(range) <= length {
-            let isActive = NSEqualRanges(range, activeRange)
-            styleMatch(range, isActive: isActive, color: color, in: storage)
+        if let previous, NSMaxRange(previous) <= length {
+            styleMatch(previous, isActive: false, color: color, in: storage)
+        }
+        if NSMaxRange(activeRange) <= length {
+            styleMatch(activeRange, isActive: true, color: color, in: storage)
         }
         storage.endEditing()
     }

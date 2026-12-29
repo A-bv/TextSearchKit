@@ -139,11 +139,14 @@ final class SearchHighlightTests: SearchKitTestCase {
         textView.text = "cat and cat and cat"
         let ranges = textView.highlight(query: "cat", color: .systemBlue, activeRange: NSRange(location: 0, length: 3))
 
-        textView.updateActiveMatch(to: ranges[1], among: ranges, color: .systemBlue)
+        textView.updateActiveMatch(from: ranges[0], to: ranges[1], color: .systemBlue)
 
         XCTAssertNil(textView.attributedText.attribute(.underlineStyle, at: ranges[0].location, effectiveRange: nil))
         XCTAssertEqual(textView.attributedText.attribute(.underlineStyle, at: ranges[1].location, effectiveRange: nil) as? Int,
                        NSUnderlineStyle.thick.rawValue)
+        // The third match was neither the old nor the new current one, so it stays
+        // inactive: the step must not have emphasized it.
+        XCTAssertNil(textView.attributedText.attribute(.underlineStyle, at: ranges[2].location, effectiveRange: nil))
     }
 
     func testHighlight_restoresAnOriginalUnderlineAfterClearing() {

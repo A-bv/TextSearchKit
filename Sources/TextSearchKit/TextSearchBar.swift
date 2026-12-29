@@ -163,6 +163,9 @@ public final class TextSearchBar: UIStackView {
     /// changed out of band (even to the same length) and re-run instead of stepping
     /// with stale ranges.
     private var matchesText = ""
+    /// The match range currently drawn as active, so a step restyles only it and the
+    /// newly active match instead of every match.
+    private var activeMatchRange: NSRange?
 
     /// Fired when search mode starts (`true`) or ends (`false`).
     public var onActiveChange: ((Bool) -> Void)?
@@ -337,8 +340,12 @@ public final class TextSearchBar: UIStackView {
         let ranges = textView.highlight(query: query, color: configuration.accentColor)
         currentMatches = ranges.map(MatchResult.init)
         matchesText = textView.text ?? ""
+        // highlight() has just drawn every match inactive, so only the first needs
+        // emphasizing; there is no prior active match to reset.
+        activeMatchRange = nil
         if let first = ranges.first {
-            textView.updateActiveMatch(to: first, among: ranges, color: configuration.accentColor)
+            textView.updateActiveMatch(from: nil, to: first, color: configuration.accentColor)
+            activeMatchRange = first
             textView.scrollRangeToVisible(first)
         }
         updateResultsLabel()
@@ -352,9 +359,9 @@ public final class TextSearchBar: UIStackView {
             runSearch(query: searchField.text ?? "")
             return
         }
-        let ranges = currentMatches.map(\.range)
         let active = currentMatches[currentMatchIndex].range
-        textView.updateActiveMatch(to: active, among: ranges, color: configuration.accentColor)
+        textView.updateActiveMatch(from: activeMatchRange, to: active, color: configuration.accentColor)
+        activeMatchRange = active
         textView.scrollRangeToVisible(active)
         updateResultsLabel()
     }
@@ -366,6 +373,7 @@ public final class TextSearchBar: UIStackView {
         isActive = false
         currentMatches = []
         currentMatchIndex = 0
+        activeMatchRange = nil
         searchField.text = ""
         textView?.highlight(query: "", color: configuration.accentColor)
         textView?.isEditable = wasEditable
