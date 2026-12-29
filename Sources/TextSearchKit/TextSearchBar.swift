@@ -166,6 +166,10 @@ public final class TextSearchBar: UIStackView {
     /// The match range currently drawn as active, so a step restyles only it and the
     /// newly active match instead of every match.
     private var activeMatchRange: NSRange?
+    /// The last text handed to VoiceOver as an announcement, so tests can read what a
+    /// VoiceOver user would hear. `nil` until the first announcement and after the
+    /// search ends.
+    private(set) var lastAnnouncement: NSAttributedString?
 
     /// Fired when search mode starts (`true`) or ends (`false`).
     public var onActiveChange: ((Bool) -> Void)?
@@ -290,7 +294,7 @@ public final class TextSearchBar: UIStackView {
     public func search(_ query: String) {
         if !isActive { beginSearch() }
         searchField.text = query
-        runSearch(query: query)
+        runSearch(query: query, announceFull: true)
     }
 
     // MARK: - Navigation
@@ -333,7 +337,10 @@ public final class TextSearchBar: UIStackView {
 
     /// Runs the search for `query` against the current text: highlights matches,
     /// records them, and moves to the first one.
-    private func runSearch(query: String) {
+    /// `announceFull` is false while the user is typing: `runSearch` runs at every
+    /// letter, so VoiceOver hears only the position and the full match text does not
+    /// talk over the typing. It is true when the search is driven from code.
+    private func runSearch(query: String, announceFull: Bool) {
         guard let textView else { return }
         currentMatchIndex = 0
         // One regex pass: highlight returns the ranges it applied, reused as the match set.
@@ -348,7 +355,7 @@ public final class TextSearchBar: UIStackView {
             activeMatchRange = first
             textView.scrollRangeToVisible(first)
         }
-        updateResultsLabel()
+        updateResultsLabel(announceFull: announceFull)
     }
 
     private func applyCurrentMatch() {
@@ -356,14 +363,14 @@ public final class TextSearchBar: UIStackView {
         // If the text changed out from under us the cached ranges are stale, even
         // when the new text has the same length; re-run against the current text.
         guard textView.text == matchesText else {
-            runSearch(query: searchField.text ?? "")
+            runSearch(query: searchField.text ?? "", announceFull: true)
             return
         }
         let active = currentMatches[currentMatchIndex].range
         textView.updateActiveMatch(from: activeMatchRange, to: active, color: configuration.accentColor)
         activeMatchRange = active
         textView.scrollRangeToVisible(active)
-        updateResultsLabel()
+        updateResultsLabel(announceFull: true)
     }
 
     /// Collapse the bar programmatically, the counterpart to `beginSearch`.
@@ -378,6 +385,10 @@ public final class TextSearchBar: UIStackView {
         textView?.highlight(query: "", color: configuration.accentColor)
         textView?.isEditable = wasEditable
         resultsLabel.isHidden = true
+        // The counter is gone, so drop its spoken label and the recorded announcement.
+        resultsLabel.accessibilityLabel = nil
+        resultsLabel.accessibilityAttributedLabel = nil
+        lastAnnouncement = nil
         toggleButton.accessibilityLabel = localized("search.open")
 
         morphIcon(to: "magnifyingglass")
@@ -418,21 +429,136 @@ public final class TextSearchBar: UIStackView {
         if isActive { endSearch() } else { beginSearch() }
     }
 
-    private func updateResultsLabel() {
+    private func updateResultsLabel(announceFull: Bool) {
         let hasMatches = !currentMatches.isEmpty
         prevButton.isEnabled = hasMatches
         nextButton.isEnabled = hasMatches
         guard let query = searchField.text, !query.isEmpty else {
             resultsLabel.isHidden = true
+            resultsLabel.accessibilityLabel = nil
+            resultsLabel.accessibilityAttributedLabel = nil
             return
         }
         resultsLabel.isHidden = false
-        let text = hasMatches
+        // The visible counter stays short: "1 of 80" or "No matches".
+        let position = hasMatches
             ? String(format: localized("search.results"), currentMatchIndex + 1, currentMatches.count)
             : localized("search.noMatches")
-        resultsLabel.text = text
-        // Let VoiceOver users hear the position, or that nothing matched.
+        resultsLabel.text = position
+
+        // The counter can be read again at any time, so its spoken label always
+        // carries the full version: position, the matched word, and the text around
+        // it. An announcement is gone if missed, so it carries the full version only
+        // when the user moved deliberately; while typing it stays the short position.
+        let full = accessibleResultsText(language: textView?.accessibilityLanguage)
+            ?? NSAttributedString(string: position)
+        resultsLabel.accessibilityAttributedLabel = full
+        announce(announceFull ? full : NSAttributedString(string: position))
+    }
+
+    /// Hands `text` to VoiceOver and records it so tests can read what was spoken.
+    private func announce(_ text: NSAttributedString) {
+        lastAnnouncement = text
         UIAccessibility.post(notification: .announcement, argument: text)
+    }
+
+    /// What VoiceOver should read for the current state: the position, then the whole
+    /// word that contains the current match, then a short piece of the sentence around
+    /// it so the user hears which word is current and where it sits. Returns just the
+    /// position when the word stands alone, "No matches" when nothing matched, and
+    /// `nil` when the query is empty. When `language` is set (the text view's
+    /// `accessibilityLanguage`), the word and the surrounding text are tagged with it
+    /// so they are not read in the bar's own voice; the position keeps the bar's voice.
+    func accessibleResultsText(language: String?) -> NSAttributedString? {
+        guard let query = searchField.text, !query.isEmpty else { return nil }
+        guard !currentMatches.isEmpty else {
+            return NSAttributedString(string: localized("search.noMatches"))
+        }
+        let position = String(format: localized("search.results"), currentMatchIndex + 1, currentMatches.count)
+        let result = NSMutableAttributedString(string: position)
+
+        let text = matchesText as NSString
+        let matchRange = currentMatches[currentMatchIndex].range
+        guard matchRange.location != NSNotFound, NSMaxRange(matchRange) <= text.length else {
+            return result
+        }
+        let wordRange = Self.wordRange(containing: matchRange, in: text)
+        let word = text.substring(with: wordRange)
+        let snippet = Self.contextSnippet(for: matchRange, in: text)
+
+        func appendContent(_ string: String) {
+            result.append(NSAttributedString(string: ". "))
+            let start = result.length
+            result.append(NSAttributedString(string: string))
+            if let language {
+                result.addAttribute(
+                    .accessibilitySpeechLanguage,
+                    value: language,
+                    range: NSRange(location: start, length: (string as NSString).length)
+                )
+            }
+        }
+        appendContent(word)
+        if let snippet { appendContent(snippet) }
+        return result
+    }
+
+    /// The range that covers every whole word the match touches, from the first word's
+    /// start to the last word's end, so a multi-word match like "cat sat" is spoken in
+    /// full. Searched within the match's own paragraph. If no word sits there (for
+    /// example the match is punctuation or an emoji), `range` is returned so the matched
+    /// text itself is still spoken.
+    static func wordRange(containing range: NSRange, in text: NSString) -> NSRange {
+        let bounds = text.lineRange(for: range)
+        var first: NSRange?
+        var last: NSRange?
+        text.enumerateSubstrings(in: bounds, options: .byWords) { _, wordRange, _, stop in
+            if NSIntersectionRange(wordRange, range).length > 0 {
+                if first == nil { first = wordRange }
+                last = wordRange
+            } else if first != nil {
+                stop.pointee = true // words come in order, so the match is now behind us
+            }
+        }
+        guard let first, let last else { return range }
+        return NSRange(location: first.location, length: NSMaxRange(last) - first.location)
+    }
+
+    /// A short piece of the sentence around the match: up to five words beyond each end
+    /// of the word(s) the match touches, kept inside the one sentence, cut between
+    /// words, with line breaks read as spaces. Returns `nil` when the matched word(s)
+    /// fill the sentence, so they are not spoken twice.
+    static func contextSnippet(for matchRange: NSRange, in text: NSString) -> String? {
+        let paragraph = text.lineRange(for: matchRange)
+        var sentence = paragraph
+        text.enumerateSubstrings(in: paragraph, options: .bySentences) { _, sentenceRange, _, stop in
+            if NSIntersectionRange(sentenceRange, matchRange).length > 0
+                || NSLocationInRange(matchRange.location, sentenceRange) {
+                sentence = sentenceRange
+                stop.pointee = true
+            }
+        }
+        var words: [NSRange] = []
+        text.enumerateSubstrings(in: sentence, options: .byWords) { _, wordRange, _, _ in
+            words.append(wordRange)
+        }
+        let touched = words.indices.filter { NSIntersectionRange(words[$0], matchRange).length > 0 }
+        guard let firstWord = touched.first, let lastWord = touched.last else { return nil }
+        // The match already fills the sentence, so there is nothing to add around it.
+        guard firstWord > 0 || lastWord < words.count - 1 else { return nil }
+
+        let low = max(0, firstWord - 5)
+        let high = min(words.count - 1, lastWord + 5)
+        // Reach to the sentence edge when nothing is clipped on that side, so a full
+        // sentence keeps its own end punctuation; otherwise stop at the word.
+        let start = low == 0 ? sentence.location : words[low].location
+        let end = high == words.count - 1 ? NSMaxRange(sentence) : NSMaxRange(words[high])
+        let raw = text.substring(with: NSRange(location: start, length: end - start))
+        let flattened = raw
+            .replacingOccurrences(of: "\r\n", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+        return flattened.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Spins the icon down to nothing, swaps the symbol, then springs back in.
@@ -479,7 +605,7 @@ public final class TextSearchBar: UIStackView {
 /// satisfy `UISearchBarDelegate`; they are not meant to be called directly.
 extension TextSearchBar: UISearchBarDelegate {
     public func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        runSearch(query: searchText)
+        runSearch(query: searchText, announceFull: false)
     }
 
     public func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
@@ -488,5 +614,7 @@ extension TextSearchBar: UISearchBarDelegate {
 
     public func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
         searchField.resignFirstResponder()
+        // The user asked for this match on purpose, so read it in full now.
+        updateResultsLabel(announceFull: true)
     }
 }

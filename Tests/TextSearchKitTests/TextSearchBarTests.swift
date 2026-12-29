@@ -454,6 +454,172 @@ final class TextSearchBarTests: SearchKitTestCase {
             XCTAssertEqual(button.maximumContentSizeCategory, .accessibilityMedium)
         }
     }
+
+    // MARK: - VoiceOver announcing which words match (WCAG 1.3.1)
+
+    func testAnnouncement_oneMatch_speaksPositionThenWordThenSentence() {
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "cat")
+        XCTAssertEqual(
+            bar.accessibleResultsText(language: nil)?.string,
+            counter(1, 1) + ". cat. The cat sat on the mat."
+        )
+    }
+
+    func testAnnouncement_wordStandsAlone_doesNotRepeatTheWord() {
+        // Nothing surrounds the only word, so the sentence piece is dropped.
+        let (bar, _, _) = startSearch(text: "cat", query: "cat")
+        XCTAssertEqual(bar.accessibleResultsText(language: nil)?.string, counter(1, 1) + ". cat")
+    }
+
+    func testAnnouncement_multiWordMatch_speaksEveryWordItTouches() {
+        // "cat sat" is matched as typed, so both words are spoken, not just the first.
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "cat sat")
+        XCTAssertEqual(
+            bar.accessibleResultsText(language: nil)?.string,
+            counter(1, 1) + ". cat sat. The cat sat on the mat."
+        )
+    }
+
+    func testAnnouncement_matchStartingAndEndingInsideWords_speaksTheWholeWords() {
+        // "at sa" runs from inside "cat" to inside "sat"; both whole words are spoken.
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "at sa")
+        XCTAssertEqual(
+            bar.accessibleResultsText(language: nil)?.string,
+            counter(1, 1) + ". cat sat. The cat sat on the mat."
+        )
+    }
+
+    func testAnnouncement_matchFillingTheSentence_isNotSpokenTwice() {
+        // The match is the whole sentence, so there is no surrounding piece to add.
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "The cat sat on the mat")
+        XCTAssertEqual(
+            bar.accessibleResultsText(language: nil)?.string,
+            counter(1, 1) + ". The cat sat on the mat"
+        )
+    }
+
+    func testAnnouncement_noMatches_speaksTheEmptyState() {
+        let (bar, _, _) = startSearch(text: "Hello world.", query: "zzz")
+        XCTAssertEqual(bar.accessibleResultsText(language: nil)?.string, localized("search.noMatches"))
+        XCTAssertEqual(bar.lastAnnouncement?.string, localized("search.noMatches"))
+    }
+
+    func testAnnouncement_matchInsideAWord_speaksTheWholeWord() {
+        // "at" sits inside cat, sat and mat; the current match is in "cat".
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "at")
+        XCTAssertEqual(
+            bar.accessibleResultsText(language: nil)?.string,
+            counter(1, 3) + ". cat. The cat sat on the mat."
+        )
+    }
+
+    func testAnnouncement_steppingAcrossMatchesInOneSentence_movesTheWord() {
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "at")
+        bar.nextMatch()
+        XCTAssertEqual(bar.lastAnnouncement?.string, counter(2, 3) + ". sat. The cat sat on the mat.")
+        bar.nextMatch()
+        XCTAssertEqual(bar.lastAnnouncement?.string, counter(3, 3) + ". mat. The cat sat on the mat.")
+    }
+
+    func testAnnouncement_firstAndLastWord_clampTheSurroundingText() {
+        let text = "one two three four five six seven eight nine ten"
+        let (first, _, _) = startSearch(text: text, query: "one")
+        XCTAssertEqual(
+            first.accessibleResultsText(language: nil)?.string,
+            counter(1, 1) + ". one. one two three four five six"
+        )
+        let (last, _, _) = startSearch(text: text, query: "ten")
+        XCTAssertEqual(
+            last.accessibleResultsText(language: nil)?.string,
+            counter(1, 1) + ". ten. five six seven eight nine ten"
+        )
+    }
+
+    func testAnnouncement_lineBreak_isNeverSpokenAsANewline() {
+        // Foundation ends a sentence at a line break, so the piece stays on the match's
+        // line and no line break reaches the spoken text.
+        let (bar, _, _) = startSearch(text: "The cat sat\non the mat.", query: "cat")
+        let spoken = bar.accessibleResultsText(language: nil)?.string
+        XCTAssertEqual(spoken, counter(1, 1) + ". cat. The cat sat")
+        XCTAssertEqual(spoken?.contains("\n"), false)
+    }
+
+    func testAnnouncement_emoji_speaksTheMatchWithoutCrashing() {
+        let (bar, _, _) = startSearch(text: "Hello 😀 world.", query: "😀")
+        XCTAssertEqual(bar.accessibleResultsText(language: nil)?.string, counter(1, 1) + ". 😀")
+    }
+
+    func testAnnouncement_typingSpeaksPositionOnly_whileTheLabelKeepsTheFullText() {
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "cat")
+        // Typing announces only the position, so the full text never talks over it.
+        XCTAssertEqual(bar.lastAnnouncement?.string, counter(1, 1))
+        // The counter can be read again, so its label always carries the full version.
+        XCTAssertEqual(
+            bar.resultsLabel.accessibilityAttributedLabel?.string,
+            counter(1, 1) + ". cat. The cat sat on the mat."
+        )
+    }
+
+    func testAnnouncement_steppingSpeaksTheFullText() {
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "cat")
+        bar.nextMatch()
+        XCTAssertEqual(bar.lastAnnouncement?.string, counter(1, 1) + ". cat. The cat sat on the mat.")
+    }
+
+    func testAnnouncement_returnKey_readsTheCurrentMatchInFull() {
+        let (bar, _, field) = startSearch(text: "The cat sat on the mat.", query: "cat")
+        XCTAssertEqual(bar.lastAnnouncement?.string, counter(1, 1))
+        bar.searchBarSearchButtonClicked(field)
+        XCTAssertEqual(bar.lastAnnouncement?.string, counter(1, 1) + ". cat. The cat sat on the mat.")
+    }
+
+    func testAnnouncement_searchFromCode_speaksTheFullText() {
+        let bar = TextSearchBar()
+        let textView = UITextView()
+        textView.text = "The cat sat on the mat."
+        bar.attach(to: textView)
+        bar.search("cat")
+        XCTAssertEqual(bar.lastAnnouncement?.string, counter(1, 1) + ". cat. The cat sat on the mat.")
+    }
+
+    func testAnnouncement_oneMatch_nextSpeaksItAgain() {
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "cat")
+        XCTAssertEqual(bar.lastAnnouncement?.string, counter(1, 1))
+        bar.nextMatch() // one match: the index stays, but the full text is spoken again
+        XCTAssertEqual(bar.lastAnnouncement?.string, counter(1, 1) + ". cat. The cat sat on the mat.")
+    }
+
+    func testAnnouncement_textViewLanguage_tagsOnlyTheWordAndSentence() throws {
+        let bar = TextSearchBar()
+        let textView = UITextView()
+        textView.text = "Le chat dort sur le tapis."
+        textView.accessibilityLanguage = "fr"
+        bar.attach(to: textView)
+        bar.search("chat")
+        let full = try XCTUnwrap(bar.lastAnnouncement)
+        // The position keeps the bar's own voice (no tag); the word carries the text's.
+        XCTAssertNil(full.attribute(.accessibilitySpeechLanguage, at: 0, effectiveRange: nil))
+        let wordLocation = (full.string as NSString).range(of: "chat").location
+        XCTAssertEqual(
+            full.attribute(.accessibilitySpeechLanguage, at: wordLocation, effectiveRange: nil) as? String,
+            "fr"
+        )
+    }
+
+    func testAnnouncement_noTextViewLanguage_addsNoLanguageTag() throws {
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "cat")
+        let full = try XCTUnwrap(bar.accessibleResultsText(language: nil))
+        let wordLocation = (full.string as NSString).range(of: "cat").location
+        XCTAssertNil(full.attribute(.accessibilitySpeechLanguage, at: wordLocation, effectiveRange: nil))
+    }
+
+    func testAnnouncement_endSearch_clearsTheSpokenLabel() {
+        let (bar, _, _) = startSearch(text: "The cat sat on the mat.", query: "cat")
+        XCTAssertNotNil(bar.lastAnnouncement)
+        bar.endSearch()
+        XCTAssertNil(bar.lastAnnouncement)
+        XCTAssertNil(bar.resultsLabel.accessibilityAttributedLabel)
+    }
 }
 
 /// A minimal host wiring the bar into the responder chain the way the docs show, so a
