@@ -157,12 +157,11 @@ public final class TextSearchBar: UIStackView {
     /// The text view's `isEditable` before search began, so closing search restores
     /// it instead of unconditionally re-enabling editing on a read-only text view.
     private var wasEditable = true
-    private var currentMatches: [MatchResult] = []
-    private var currentMatchIndex: Int = 0
-    /// The text when the matches were last computed, so navigation can tell the text
-    /// changed out of band (even to the same length) and re-run instead of stepping
-    /// with stale ranges.
-    private var matchesText = ""
+    /// The matches, the current one, and the text they were found in. Holds no view, so
+    /// the search can be exercised on its own; the bar does the highlighting and scrolling
+    /// around it. `text` lets navigation tell the text changed out of band (even to the
+    /// same length) and re-run instead of stepping with stale ranges.
+    private var searchState = SearchState()
     /// The match range currently drawn as active, so a step restyles only it and the
     /// newly active match instead of every match.
     private var activeMatchRange: NSRange?
@@ -186,10 +185,10 @@ public final class TextSearchBar: UIStackView {
     public var isSearching: Bool { isActive }
 
     /// How many matches the current query has, or 0 when the bar is closed.
-    public var matchCount: Int { currentMatches.count }
+    public var matchCount: Int { searchState.count }
 
     /// The active match's 1-based position, or `nil` when there are no matches.
-    public var currentMatchNumber: Int? { currentMatches.isEmpty ? nil : currentMatchIndex + 1 }
+    public var currentMatchNumber: Int? { searchState.currentNumber }
 
     public init(configuration: Configuration = Configuration()) {
         self.configuration = configuration
@@ -330,16 +329,16 @@ public final class TextSearchBar: UIStackView {
     /// Move to the next match, wrapping to the first after the last. Does nothing
     /// when there are no matches.
     @objc public func nextMatch() {
-        guard !currentMatches.isEmpty else { return }
-        currentMatchIndex = (currentMatchIndex + 1) % currentMatches.count
+        guard !searchState.isEmpty else { return }
+        searchState.moveToNext()
         applyCurrentMatch()
     }
 
     /// Move to the previous match, wrapping to the last before the first. Does
     /// nothing when there are no matches.
     @objc public func previousMatch() {
-        guard !currentMatches.isEmpty else { return }
-        currentMatchIndex = (currentMatchIndex - 1 + currentMatches.count) % currentMatches.count
+        guard !searchState.isEmpty else { return }
+        searchState.moveToPrevious()
         applyCurrentMatch()
     }
 
@@ -350,11 +349,9 @@ public final class TextSearchBar: UIStackView {
     /// talk over the typing. It is true when the search is driven from code.
     private func runSearch(query: String, announceFull: Bool) {
         guard let textView else { return }
-        currentMatchIndex = 0
         // One regex pass: highlight returns the ranges it applied, reused as the match set.
         let ranges = textView.highlight(query: query, color: configuration.accentColor)
-        currentMatches = ranges.map(MatchResult.init)
-        matchesText = textView.text ?? ""
+        searchState.reset(matches: ranges.map(MatchResult.init), text: textView.text ?? "")
         // highlight() has just drawn every match inactive, so only the first needs
         // emphasizing; there is no prior active match to reset.
         activeMatchRange = nil
@@ -367,14 +364,13 @@ public final class TextSearchBar: UIStackView {
     }
 
     private func applyCurrentMatch() {
-        guard let textView, !currentMatches.isEmpty else { return }
+        guard let textView, let active = searchState.current?.range else { return }
         // If the text changed out from under us the cached ranges are stale, even
         // when the new text has the same length; re-run against the current text.
-        guard textView.text == matchesText else {
+        guard textView.text == searchState.text else {
             runSearch(query: searchField.text ?? "", announceFull: true)
             return
         }
-        let active = currentMatches[currentMatchIndex].range
         textView.updateActiveMatch(from: activeMatchRange, to: active, color: configuration.accentColor)
         activeMatchRange = active
         textView.scrollRangeToVisible(active)
@@ -386,8 +382,7 @@ public final class TextSearchBar: UIStackView {
     @objc public func endSearch() {
         guard isActive else { return }
         isActive = false
-        currentMatches = []
-        currentMatchIndex = 0
+        searchState.clear()
         activeMatchRange = nil
         searchField.text = ""
         textView?.highlight(query: "", color: configuration.accentColor)
@@ -453,7 +448,7 @@ public final class TextSearchBar: UIStackView {
     }
 
     private func updateResultsLabel(announceFull: Bool) {
-        let hasMatches = !currentMatches.isEmpty
+        let hasMatches = !searchState.isEmpty
         prevButton.isEnabled = hasMatches
         nextButton.isEnabled = hasMatches
         guard let query = searchField.text, !query.isEmpty else {
@@ -465,7 +460,7 @@ public final class TextSearchBar: UIStackView {
         resultsLabel.isHidden = false
         // The visible counter stays short: "1 of 80" or "No matches".
         let position = hasMatches
-            ? String(format: localized("search.results"), currentMatchIndex + 1, currentMatches.count)
+            ? String(format: localized("search.results"), searchState.currentIndex + 1, searchState.count)
             : localized("search.noMatches")
         resultsLabel.text = position
 
@@ -493,14 +488,14 @@ public final class TextSearchBar: UIStackView {
     /// the bar only adds the position and the empty and no-match states.
     func accessibleResultsText(language: String?) -> NSAttributedString? {
         guard let query = searchField.text, !query.isEmpty else { return nil }
-        guard !currentMatches.isEmpty else {
+        guard let current = searchState.current else {
             return NSAttributedString(string: localized("search.noMatches"))
         }
-        let position = String(format: localized("search.results"), currentMatchIndex + 1, currentMatches.count)
+        let position = String(format: localized("search.results"), searchState.currentIndex + 1, searchState.count)
         return SpokenResults.announcement(
             position: position,
-            matchRange: currentMatches[currentMatchIndex].range,
-            in: matchesText as NSString,
+            matchRange: current.range,
+            in: searchState.text as NSString,
             language: language
         )
     }
