@@ -54,11 +54,6 @@ public final class TextSearchBar: UIStackView {
         static let stackSpacing: CGFloat = 4
         static let expandDuration: TimeInterval = 0.38
         static let expandDamping: CGFloat = 0.82
-        static let iconOutDuration: TimeInterval = 0.14
-        static let iconInDuration: TimeInterval = 0.42
-        static let iconInDamping: CGFloat = 0.48
-        static let iconInVelocity: CGFloat = 0.9
-        static let iconRotation: CGFloat = .pi / 3
     }
 
     private let configuration: Configuration
@@ -148,12 +143,11 @@ public final class TextSearchBar: UIStackView {
 
     private weak var textView: UITextView?
     private var isActive = false
+    /// Animates the toggle button's icon between the search glass and the close mark.
+    private lazy var toggleIcon = IconMorph(button: toggleButton, symbolName: "magnifyingglass")
     /// The SF Symbol currently shown on the toggle button. Internal so a test can
     /// confirm that a fast open/close settles on the right icon.
-    private(set) var toggleSymbolName = "magnifyingglass"
-    /// Bumped on each `morphIcon` call so a superseded animation's completion knows
-    /// not to apply its now-stale icon.
-    private var morphGeneration = 0
+    var toggleSymbolName: String { toggleIcon.symbolName }
     /// The text view's `isEditable` before search began, so closing search restores
     /// it instead of unconditionally re-enabling editing on a read-only text view.
     private var wasEditable = true
@@ -262,7 +256,7 @@ public final class TextSearchBar: UIStackView {
         textView?.isEditable = false
         toggleButton.accessibilityLabel = localized("search.close")
 
-        morphIcon(to: "xmark.circle.fill")
+        toggleIcon.morph(to: Self.symbolImage("xmark.circle.fill"), named: "xmark.circle.fill")
 
         let revealed: [UIView] = [searchField, prevButton, nextButton]
         revealed.forEach { $0.alpha = 0 }
@@ -394,7 +388,7 @@ public final class TextSearchBar: UIStackView {
         lastAnnouncement = nil
         toggleButton.accessibilityLabel = localized("search.open")
 
-        morphIcon(to: "magnifyingglass")
+        toggleIcon.morph(to: Self.symbolImage("magnifyingglass"), named: "magnifyingglass")
 
         // Bring the spacer back so the collapsed bar pins the toggle to the
         // trailing edge again.
@@ -498,43 +492,6 @@ public final class TextSearchBar: UIStackView {
             in: searchState.text as NSString,
             language: language
         )
-    }
-
-    /// Spins the icon down to nothing, swaps the symbol, then springs back in.
-    /// With Reduce Motion on, the symbol is swapped with no rotation or spring.
-    private func morphIcon(to systemName: String) {
-        morphGeneration += 1
-        let generation = morphGeneration
-        guard !UIAccessibility.isReduceMotionEnabled else {
-            toggleButton.transform = .identity
-            toggleButton.alpha = 1
-            toggleButton.setImage(Self.symbolImage(systemName), for: .normal)
-            toggleSymbolName = systemName
-            return
-        }
-        UIView.animate(withDuration: Constants.iconOutDuration, delay: 0, options: .curveEaseIn) {
-            self.toggleButton.transform = CGAffineTransform(scaleX: 0.01, y: 0.01)
-                .rotated(by: Constants.iconRotation)
-            self.toggleButton.alpha = 0
-        } completion: { _ in
-            // A newer morph superseded this one, so applying its icon would show the
-            // wrong symbol after a fast open/close; leave the latest morph in charge.
-            guard generation == self.morphGeneration else { return }
-            self.toggleButton.setImage(Self.symbolImage(systemName), for: .normal)
-            self.toggleSymbolName = systemName
-            self.toggleButton.transform = CGAffineTransform(scaleX: 0.01, y: 0.01)
-                .rotated(by: -Constants.iconRotation)
-            self.toggleButton.alpha = 1
-            UIView.animate(
-                withDuration: Constants.iconInDuration,
-                delay: 0,
-                usingSpringWithDamping: Constants.iconInDamping,
-                initialSpringVelocity: Constants.iconInVelocity,
-                options: []
-            ) {
-                self.toggleButton.transform = .identity
-            }
-        }
     }
 }
 
