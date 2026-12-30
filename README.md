@@ -107,6 +107,7 @@ The accent color tints the buttons and the highlight.
 - **Matching:** ignores upper and lower case, but not accents: `e` does not find `é`.
 - **Highlight:** colors every match and underlines the current one, then restores the original style when the search ends.
 - **Editing:** pauses during a search.
+- **VoiceOver:** reads each match with a few words around it. The Headings rotor jumps to the open search bar.
 
 ## Accessibility
 
